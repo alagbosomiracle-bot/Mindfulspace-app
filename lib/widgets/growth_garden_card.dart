@@ -1,7 +1,9 @@
+
 import 'package:flutter/material.dart';
 
 import '../models/garden_stage.dart';
 import '../services/garden_service.dart';
+import '../theme/design_tokens.dart';
 
 class GrowthGardenCard extends StatefulWidget {
   final int refreshTrigger;
@@ -19,10 +21,12 @@ class _GrowthGardenCardState extends State<GrowthGardenCard> {
   final GardenService gardenService = GardenService();
 
   GardenStage stage = GardenStage.seed;
-
   int journals = 0;
-
   bool loading = true;
+
+  static const Color _sage = Color(0xFFEAF1E7);
+  static const Color _deepGreen = Color(0xFF466B55);
+  static const Color _lavender = Color(0xFFEDE7F8);
 
   @override
   void initState() {
@@ -44,11 +48,8 @@ class _GrowthGardenCardState extends State<GrowthGardenCard> {
 
   Future<void> loadGarden() async {
     try {
-      final journalCount =
-          await gardenService.getJournalCount();
-
-      final gardenStage =
-          await gardenService.getGardenStage();
+      final journalCount = await gardenService.getJournalCount();
+      final gardenStage = await gardenService.getGardenStage();
 
       if (!mounted) return;
 
@@ -58,7 +59,7 @@ class _GrowthGardenCardState extends State<GrowthGardenCard> {
         loading = false;
       });
     } catch (e) {
-      debugPrint("Garden Error: $e");
+      debugPrint('Garden Error: $e');
 
       if (!mounted) return;
 
@@ -71,55 +72,43 @@ class _GrowthGardenCardState extends State<GrowthGardenCard> {
   String stageEmoji() {
     switch (stage) {
       case GardenStage.seed:
-        return "🌰";
-
+        return '🌰';
       case GardenStage.sprout:
-        return "🌱";
-
+        return '🌱';
       case GardenStage.sapling:
-        return "🌿";
-
+        return '🌿';
       case GardenStage.tree:
-        return "🌳";
-
+        return '🌳';
       case GardenStage.blossom:
-        return "🌸";
+        return '🌸';
     }
   }
 
   String stageTitle() {
     switch (stage) {
       case GardenStage.seed:
-        return "Tiny Seed";
-
+        return 'Tiny Seed';
       case GardenStage.sprout:
-        return "Fresh Sprout";
-
+        return 'Fresh Sprout';
       case GardenStage.sapling:
-        return "Growing Sapling";
-
+        return 'Growing Sapling';
       case GardenStage.tree:
-        return "Strong Tree";
-
+        return 'Strong Tree';
       case GardenStage.blossom:
-        return "Blooming Garden";
+        return 'Blooming Garden';
     }
   }
 
   String stageMessage() {
     switch (stage) {
       case GardenStage.seed:
-        return "Every healing journey begins with one small step.";
-
+        return 'Every healing journey begins with one small step.';
       case GardenStage.sprout:
         return "You're showing up for yourself. Keep growing.";
-
       case GardenStage.sapling:
-        return "Your consistency is becoming something beautiful.";
-
+        return 'Your consistency is becoming something beautiful.';
       case GardenStage.tree:
-        return "Your emotional resilience is getting stronger every day.";
-
+        return 'Your emotional resilience is getting stronger every day.';
       case GardenStage.blossom:
         return "Look how far you've come. Your garden is flourishing.";
     }
@@ -129,16 +118,12 @@ class _GrowthGardenCardState extends State<GrowthGardenCard> {
     switch (stage) {
       case GardenStage.seed:
         return (journals / 3).clamp(0.0, 1.0);
-
       case GardenStage.sprout:
         return (journals / 7).clamp(0.0, 1.0);
-
       case GardenStage.sapling:
         return (journals / 15).clamp(0.0, 1.0);
-
       case GardenStage.tree:
         return (journals / 25).clamp(0.0, 1.0);
-
       case GardenStage.blossom:
         return 1.0;
     }
@@ -147,91 +132,222 @@ class _GrowthGardenCardState extends State<GrowthGardenCard> {
   String progressText() {
     switch (stage) {
       case GardenStage.seed:
-        return "$journals / 3 entries to sprout";
-
+        return '$journals / 3 entries to sprout';
       case GardenStage.sprout:
-        return "$journals / 7 entries to become a sapling";
-
+        return '$journals / 7 entries to become a sapling';
       case GardenStage.sapling:
-        return "$journals / 15 entries to become a strong tree";
-
+        return '$journals / 15 entries to become a strong tree';
       case GardenStage.tree:
-        return "$journals / 25 entries to bloom";
-
+        return '$journals / 25 entries to bloom';
       case GardenStage.blossom:
-        return "Your garden is fully blooming 🌸";
+        return 'Your garden is fully blooming 🌸';
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (loading) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: Colors.green.shade50,
-          borderRadius: BorderRadius.circular(25),
-        ),
-        child: const Center(
-          child: CircularProgressIndicator(),
-        ),
-      );
-    }
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    final gardenBackground =
+        isDark ? const Color(0xFF28352D) : _sage;
+    final gardenAccent =
+        isDark ? const Color(0xFFB4D0B8) : _deepGreen;
+    final gardenPrimaryText =
+        isDark ? const Color(0xFFF0F4EF) : const Color(0xFF263B2D);
+    final gardenSecondaryText =
+        isDark ? const Color(0xFFC2CEC3) : const Color(0xFF5E6F61);
+    final gardenPanel =
+        isDark ? const Color(0xFF344238) : Colors.white;
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.green.shade50,
-        borderRadius: BorderRadius.circular(25),
-      ),
-      child: Column(
-        children: [
-          Text(
-            stageEmoji(),
-            style: const TextStyle(fontSize: 70),
-          ),
-
-          const SizedBox(height: 12),
-
-          Text(
-            stageTitle(),
-            style: const TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-
-          const SizedBox(height: 10),
-
-          Text(
-            stageMessage(),
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Colors.grey.shade700,
-              height: 1.4,
-            ),
-          ),
-
-          const SizedBox(height: 25),
-
-          LinearProgressIndicator(
-            value: progress(),
-            minHeight: 10,
-            borderRadius: BorderRadius.circular(10),
-          ),
-
-          const SizedBox(height: 12),
-
-          Text(
-            progressText(),
-            style: const TextStyle(
-              fontWeight: FontWeight.bold,
-            ),
+        color: gardenBackground,
+        borderRadius: Corner.cardRadius,
+        border: Border.all(
+          color: gardenAccent.withValues(alpha: 0.12),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: gardenAccent.withValues(alpha: 0.06),
+            blurRadius: 22,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
+      child: loading
+          ? SizedBox(
+              height: 190,
+              child: Center(
+                child: CircularProgressIndicator(
+                  color: gardenAccent,
+                ),
+              ),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: gardenPanel.withValues(alpha: 0.90),
+                        borderRadius: BorderRadius.circular(30),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.spa_rounded,
+                            color: gardenAccent,
+                            size: 17,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'YOUR GROWTH JOURNEY',
+                            style: TextStyle(
+                              color: gardenAccent,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Spacer(),
+                    Icon(
+                      Icons.auto_awesome_rounded,
+                      color: gardenAccent,
+                      size: 21,
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 22),
+
+                Center(
+                  child: Container(
+                    width: 112,
+                    height: 112,
+                    decoration: BoxDecoration(
+                      color: gardenPanel.withValues(alpha: 0.90),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: gardenAccent.withValues(alpha: 0.20),
+                        width: 1.5,
+                      ),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      stageEmoji(),
+                      style: const TextStyle(fontSize: 64),
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 18),
+
+                Text(
+                  stageTitle(),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    color: gardenPrimaryText,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 24,
+                    letterSpacing: -0.5,
+                  ),
+                ),
+
+                const SizedBox(height: 8),
+
+                Text(
+                  stageMessage(),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: gardenSecondaryText,
+                    height: 1.55,
+                    fontSize: 13,
+                  ),
+                ),
+
+                const SizedBox(height: 24),
+
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: gardenPanel,
+                    borderRadius: Corner.mediumRadius,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.eco_rounded,
+                            size: 18,
+                            color: gardenAccent,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Your progress',
+                              style: TextStyle(
+                                color: gardenPrimaryText,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            '${(progress() * 100).round()}%',
+                            style: TextStyle(
+                              color: gardenAccent,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      ClipRRect(
+                        borderRadius: Corner.mediumRadius,
+                        child: LinearProgressIndicator(
+                          value: progress(),
+                          minHeight: 9,
+                          backgroundColor: isDark
+                              ? const Color(0xFF46544A)
+                              : _lavender,
+                          valueColor:
+                              AlwaysStoppedAnimation<Color>(gardenAccent),
+                        ),
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      Text(
+                        progressText(),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: gardenSecondaryText,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }

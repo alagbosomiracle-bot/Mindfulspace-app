@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
@@ -15,37 +16,51 @@ class SoundCard extends StatelessWidget {
     required this.onTap,
   });
 
-  bool get isPlaying => title.contains("Playing");
+  bool get isPlaying => title.contains('Playing');
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
+    final activeGradient = isDark
+        ? const [
+            Color(0xFF655B8C),
+            Color(0xFF396B65),
+          ]
+        : const [
+            Color(0xFF8587D8),
+            Color(0xFF79BEB5),
+          ];
+
     return AnimatedContainer(
       duration: const Duration(milliseconds: 350),
       curve: Curves.easeOut,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
         gradient: isPlaying
-            ? const LinearGradient(
-                colors: [
-                  Color(0xFF8587D8),
-                  Color(0xFF79BEB5),
-                ],
+            ? LinearGradient(
+                colors: activeGradient,
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               )
             : null,
-        color: isPlaying ? null : Colors.white,
+        color: isPlaying ? null : colors.surface,
         border: Border.all(
           color: isPlaying
               ? Colors.transparent
-              : Colors.black.withValues(alpha: 0.04),
+              : colors.outlineVariant.withValues(alpha: 0.45),
         ),
         boxShadow: [
           BoxShadow(
             color: isPlaying
-                ? const Color(0xFF8587D8)
-                    .withValues(alpha: 0.22)
-                : Colors.black.withValues(alpha: 0.035),
+                ? activeGradient.first.withValues(
+                    alpha: isDark ? 0.18 : 0.22,
+                  )
+                : Colors.black.withValues(
+                    alpha: isDark ? 0.10 : 0.035,
+                  ),
             blurRadius: isPlaying ? 18 : 12,
             offset: const Offset(0, 5),
           ),
@@ -71,49 +86,48 @@ class SoundCard extends StatelessWidget {
                     shape: BoxShape.circle,
                     color: isPlaying
                         ? Colors.white.withValues(alpha: 0.95)
-                        : const Color(0xFFEAF4EF),
+                        : isDark
+                            ? colors.primary.withValues(alpha: 0.18)
+                            : const Color(0xFFEAF4EF),
                   ),
                   child: Icon(
                     icon,
                     color: isPlaying
                         ? const Color(0xFF6869B9)
-                        : const Color(0xFF4F8B72),
+                        : isDark
+                            ? colors.primary
+                            : const Color(0xFF4F8B72),
                   ),
                 ),
-
                 const SizedBox(width: 15),
-
                 Expanded(
                   child: Column(
-                    crossAxisAlignment:
-                        CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         title,
-                        style: TextStyle(
+                        style: theme.textTheme.titleSmall?.copyWith(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
                           color: isPlaying
                               ? Colors.white
-                              : const Color(0xFF292632),
+                              : colors.onSurface,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         subtitle,
-                        style: TextStyle(
+                        style: theme.textTheme.bodySmall?.copyWith(
                           fontSize: 13,
                           color: isPlaying
-                              ? Colors.white70
-                              : Colors.grey.shade600,
+                              ? Colors.white.withValues(alpha: 0.85)
+                              : colors.onSurfaceVariant,
                         ),
                       ),
                     ],
                   ),
                 ),
-
                 const SizedBox(width: 8),
-
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 250),
                   child: Icon(
@@ -124,7 +138,7 @@ class SoundCard extends StatelessWidget {
                     size: 38,
                     color: isPlaying
                         ? Colors.white
-                        : const Color(0xFF6D70C7),
+                        : colors.primary,
                   ),
                 ),
               ],
@@ -132,8 +146,6 @@ class SoundCard extends StatelessWidget {
           ),
         ),
       ),
-    ).animate().fadeIn(
-          duration: 400.ms,
-        );
+    ).animate().fadeIn(duration: 400.ms);
   }
 }

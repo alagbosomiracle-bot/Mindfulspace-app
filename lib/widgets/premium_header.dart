@@ -1,4 +1,7 @@
+
 import 'package:flutter/material.dart';
+
+import '../theme/design_tokens.dart';
 import 'fade_slide.dart';
 
 class PremiumHeader extends StatelessWidget {
@@ -16,44 +19,84 @@ class PremiumHeader extends StatelessWidget {
     return FadeSlide(
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.fromLTRB(
+          Space.lg,
+          Space.lg,
+          Space.md,
+          Space.lg,
+        ),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(28),
+          borderRadius: Corner.largeRadius,
           gradient: const LinearGradient(
             colors: [
-              Color(0xFF7F7FD5),
-              Color(0xFF91EAE4),
+              Color(0xFF7965B5),
+              Color(0xFF9281C3),
+              Color(0xFFB0A5D4),
             ],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF7965B5).withValues(alpha: 0.16),
+              blurRadius: 24,
+              offset: const Offset(0, 8),
+            ),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              greeting,
-              style: const TextStyle(
-                color: Colors.white70,
-                fontSize: 18,
-              ),
+            Row(
+              children: [
+                const Icon(
+                  Icons.wb_sunny_outlined,
+                  color: Colors.white,
+                  size: 19,
+                ),
+                const SizedBox(width: Space.sm),
+                Expanded(
+                  child: Text(
+                    greeting,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      letterSpacing: 0.2,
+                    ),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: Space.md),
             Text(
               name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 34,
-                fontWeight: FontWeight.bold,
+                fontSize: 30,
+                fontWeight: FontWeight.w700,
+                height: 1.15,
+                letterSpacing: -0.6,
               ),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: Space.md),
+            Container(
+              width: 36,
+              height: 3,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.85),
+                borderRadius: BorderRadius.circular(Corner.small),
+              ),
+            ),
+            const SizedBox(height: Space.md),
             const Text(
-              "Small steps every day create lasting change.",
+              'Small steps every day create lasting change.',
               style: TextStyle(
                 color: Colors.white,
-                fontSize: 17,
-                height: 1.5,
+                fontSize: 14,
+                height: 1.6,
               ),
             ),
           ],

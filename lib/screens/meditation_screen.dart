@@ -1,3 +1,4 @@
+
 import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
@@ -44,8 +45,7 @@ class _MeditationScreenState extends State<MeditationScreen> {
 
   Future<void> loadMeditationProgress() async {
     try {
-      final history =
-          await _meditationService.getMeditationHistory();
+      final history = await _meditationService.getMeditationHistory();
 
       int minutes = 0;
 
@@ -61,7 +61,7 @@ class _MeditationScreenState extends State<MeditationScreen> {
         isLoadingProgress = false;
       });
     } catch (e) {
-      debugPrint("Meditation progress error: $e");
+      debugPrint('Meditation progress error: $e');
 
       if (!mounted) return;
 
@@ -95,9 +95,7 @@ class _MeditationScreenState extends State<MeditationScreen> {
       await player.stop();
       await player.setVolume(volume);
 
-      await player.play(
-        AssetSource('sounds/$fileName'),
-      );
+      await player.play(AssetSource('sounds/$fileName'));
 
       if (!mounted) return;
 
@@ -105,8 +103,50 @@ class _MeditationScreenState extends State<MeditationScreen> {
         currentSound = fileName;
       });
     } catch (e) {
-      debugPrint("Audio Error: $e");
+      debugPrint('Audio Error: $e');
     }
+  }
+
+  Future<void> _completeMeditation() async {
+    timer?.cancel();
+    await player.stop();
+
+    try {
+      await _meditationService.saveSession(selectedMinutes);
+
+      if (!mounted) return;
+
+      await loadMeditationProgress();
+    } catch (e) {
+      debugPrint('Meditation save error: $e');
+    }
+
+    if (!mounted) return;
+
+    setState(() {
+      isRunning = false;
+      isPaused = false;
+      currentSound = null;
+      remainingSeconds = 0;
+    });
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Session Complete 🌿'),
+        content: Text(
+          'You completed a $selectedMinutes-minute meditation.\n\n'
+          'You took a moment for yourself today.\n\n'
+          'Be proud of that.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Thank You'),
+          ),
+        ],
+      ),
+    );
   }
 
   void startMeditation() {
@@ -125,49 +165,7 @@ class _MeditationScreenState extends State<MeditationScreen> {
       const Duration(seconds: 1),
       (t) async {
         if (remainingSeconds <= 1) {
-          t.cancel();
-
-          await player.stop();
-
-          try {
-            await _meditationService.saveSession(
-              selectedMinutes,
-            );
-
-            if (!mounted) return;
-
-            await loadMeditationProgress();
-          } catch (e) {
-            debugPrint("Meditation save error: $e");
-          }
-
-          if (!mounted) return;
-
-          setState(() {
-            isRunning = false;
-            isPaused = false;
-            currentSound = null;
-            remainingSeconds = 0;
-          });
-
-          showDialog(
-            context: context,
-            builder: (_) => AlertDialog(
-              title: const Text("Session Complete 🌿"),
-              content: Text(
-                "You completed a $selectedMinutes-minute meditation.\n\n"
-                "You took a moment for yourself today.\n\n"
-                "Be proud of that.",
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text("Thank You"),
-                ),
-              ],
-            ),
-          );
-
+          await _completeMeditation();
           return;
         }
 
@@ -201,49 +199,7 @@ class _MeditationScreenState extends State<MeditationScreen> {
       const Duration(seconds: 1),
       (t) async {
         if (remainingSeconds <= 1) {
-          t.cancel();
-
-          await player.stop();
-
-          try {
-            await _meditationService.saveSession(
-              selectedMinutes,
-            );
-
-            if (!mounted) return;
-
-            await loadMeditationProgress();
-          } catch (e) {
-            debugPrint("Meditation save error: $e");
-          }
-
-          if (!mounted) return;
-
-          setState(() {
-            isRunning = false;
-            isPaused = false;
-            currentSound = null;
-            remainingSeconds = 0;
-          });
-
-          showDialog(
-            context: context,
-            builder: (_) => AlertDialog(
-              title: const Text("Session Complete 🌿"),
-              content: Text(
-                "You completed a $selectedMinutes-minute meditation.\n\n"
-                "You took a moment for yourself today.\n\n"
-                "Be proud of that.",
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text("Thank You"),
-                ),
-              ],
-            ),
-          );
-
+          await _completeMeditation();
           return;
         }
 
@@ -274,14 +230,14 @@ class _MeditationScreenState extends State<MeditationScreen> {
     final mins = (seconds ~/ 60).toString().padLeft(2, '0');
     final secs = (seconds % 60).toString().padLeft(2, '0');
 
-    return "$mins:$secs";
+    return '$mins:$secs';
   }
 
   Widget minuteChip(int minute) {
     final selected = selectedMinutes == minute;
 
     return ChoiceChip(
-      label: Text("$minute min"),
+      label: Text('$minute min'),
       selected: selected,
       onSelected: (_) {
         if (isRunning) return;
@@ -296,10 +252,13 @@ class _MeditationScreenState extends State<MeditationScreen> {
 
   Widget buildControlButton() {
     if (!isRunning) {
-      return ElevatedButton.icon(
-        onPressed: startMeditation,
-        icon: const Icon(Icons.play_arrow_rounded),
-        label: const Text("Begin Meditation"),
+      return SizedBox(
+        width: double.infinity,
+        child: ElevatedButton.icon(
+          onPressed: startMeditation,
+          icon: const Icon(Icons.play_arrow_rounded),
+          label: const Text('Begin Meditation'),
+        ),
       );
     }
 
@@ -307,16 +266,13 @@ class _MeditationScreenState extends State<MeditationScreen> {
       children: [
         Expanded(
           child: ElevatedButton.icon(
-            onPressed:
-                isPaused ? resumeMeditation : pauseMeditation,
+            onPressed: isPaused ? resumeMeditation : pauseMeditation,
             icon: Icon(
               isPaused
                   ? Icons.play_arrow_rounded
                   : Icons.pause_rounded,
             ),
-            label: Text(
-              isPaused ? "Resume" : "Pause",
-            ),
+            label: Text(isPaused ? 'Resume' : 'Pause'),
           ),
         ),
         const SizedBox(width: 12),
@@ -341,18 +297,34 @@ class _MeditationScreenState extends State<MeditationScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
+    final focusGradient = isDark
+        ? const [
+            Color(0xFF35313F),
+            Color(0xFF293A35),
+          ]
+        : const [
+            Color(0xFFEDE7F6),
+            Color(0xFFE8F5F2),
+          ];
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F7FC),
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text("Meditation"),
+        title: const Text('Meditation'),
         centerTitle: true,
         backgroundColor: Colors.transparent,
+        foregroundColor: colors.onSurface,
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
       ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const MeditationHeader(),
 
@@ -361,21 +333,16 @@ class _MeditationScreenState extends State<MeditationScreen> {
               // Meditation focus area
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(
-                  20,
-                  24,
-                  20,
-                  24,
-                ),
+                padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(32),
-                  gradient: const LinearGradient(
-                    colors: [
-                      Color(0xFFEDE7F6),
-                      Color(0xFFE8F5F2),
-                    ],
+                  gradient: LinearGradient(
+                    colors: focusGradient,
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
+                  ),
+                  border: Border.all(
+                    color: colors.outlineVariant.withValues(alpha: 0.35),
                   ),
                 ),
                 child: Column(
@@ -392,12 +359,12 @@ class _MeditationScreenState extends State<MeditationScreen> {
 
                     Text(
                       isPaused
-                          ? "Paused"
+                          ? 'Paused'
                           : isRunning
-                              ? "Stay present"
-                              : "Find your stillness",
+                              ? 'Stay present'
+                              : 'Find your stillness',
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        color: Colors.black54,
+                        color: colors.onSurfaceVariant,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -423,28 +390,23 @@ class _MeditationScreenState extends State<MeditationScreen> {
                 ),
               ),
 
-              const SizedBox(height: 24),
+              const SizedBox(height: 28),
 
               // Ambient sounds
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  "Your atmosphere",
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+              Text(
+                'Your atmosphere',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: colors.onSurface,
                 ),
               ),
 
               const SizedBox(height: 6),
 
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  "Choose a sound to accompany your meditation.",
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: Colors.grey.shade600,
-                  ),
+              Text(
+                'Choose a sound to accompany your meditation.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
                 ),
               ),
 
@@ -452,49 +414,49 @@ class _MeditationScreenState extends State<MeditationScreen> {
 
               SoundCard(
                 icon: Icons.water_drop_rounded,
-                title: currentSound == "rain.mp3"
-                    ? "Gentle Rain • Playing"
-                    : "Gentle Rain",
-                subtitle: "Soft rainfall for relaxation",
-                onTap: () => playSound("rain.mp3"),
+                title: currentSound == 'rain.mp3'
+                    ? 'Gentle Rain • Playing'
+                    : 'Gentle Rain',
+                subtitle: 'Soft rainfall for relaxation',
+                onTap: () => playSound('rain.mp3'),
               ),
 
               const SizedBox(height: 12),
 
               SoundCard(
                 icon: Icons.waves_rounded,
-                title: currentSound == "ocean.mp3"
-                    ? "Ocean Waves • Playing"
-                    : "Ocean Waves",
-                subtitle: "Peaceful shoreline ambience",
-                onTap: () => playSound("ocean.mp3"),
+                title: currentSound == 'ocean.mp3'
+                    ? 'Ocean Waves • Playing'
+                    : 'Ocean Waves',
+                subtitle: 'Peaceful shoreline ambience',
+                onTap: () => playSound('ocean.mp3'),
               ),
 
               const SizedBox(height: 12),
 
               SoundCard(
                 icon: Icons.park_rounded,
-                title: currentSound == "forest.mp3"
-                    ? "Forest Breeze • Playing"
-                    : "Forest Breeze",
-                subtitle: "Birds, leaves and fresh air",
-                onTap: () => playSound("forest.mp3"),
+                title: currentSound == 'forest.mp3'
+                    ? 'Forest Breeze • Playing'
+                    : 'Forest Breeze',
+                subtitle: 'Birds, leaves and fresh air',
+                onTap: () => playSound('forest.mp3'),
               ),
 
               const SizedBox(height: 12),
 
               SoundCard(
                 icon: Icons.local_fire_department_rounded,
-                title: currentSound == "fireplace.mp3"
-                    ? "Fireplace • Playing"
-                    : "Fireplace",
-                subtitle: "Warm and cozy ambience",
-                onTap: () => playSound("fireplace.mp3"),
+                title: currentSound == 'fireplace.mp3'
+                    ? 'Fireplace • Playing'
+                    : 'Fireplace',
+                subtitle: 'Warm and cozy ambience',
+                onTap: () => playSound('fireplace.mp3'),
               ),
 
               const SizedBox(height: 20),
 
-              // Volume
+              // Volume control
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(
@@ -502,15 +464,11 @@ class _MeditationScreenState extends State<MeditationScreen> {
                   vertical: 14,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: colors.surface,
                   borderRadius: BorderRadius.circular(22),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.04),
-                      blurRadius: 14,
-                      offset: const Offset(0, 5),
-                    ),
-                  ],
+                  border: Border.all(
+                    color: colors.outlineVariant.withValues(alpha: 0.4),
+                  ),
                 ),
                 child: Row(
                   children: [
@@ -518,7 +476,7 @@ class _MeditationScreenState extends State<MeditationScreen> {
                       volume == 0
                           ? Icons.volume_off_rounded
                           : Icons.volume_down_rounded,
-                      color: Colors.deepPurple,
+                      color: colors.primary,
                     ),
                     Expanded(
                       child: Slider(
@@ -535,9 +493,9 @@ class _MeditationScreenState extends State<MeditationScreen> {
                         },
                       ),
                     ),
-                    const Icon(
+                    Icon(
                       Icons.volume_up_rounded,
-                      color: Colors.deepPurple,
+                      color: colors.primary,
                     ),
                   ],
                 ),
@@ -545,42 +503,40 @@ class _MeditationScreenState extends State<MeditationScreen> {
 
               const SizedBox(height: 24),
 
-              // Progress
+              // Meditation progress
               if (isLoadingProgress)
                 const Padding(
                   padding: EdgeInsets.all(20),
-                  child: CircularProgressIndicator(),
+                  child: Center(
+                    child: CircularProgressIndicator(),
+                  ),
                 )
               else
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: colors.surface,
                     borderRadius: BorderRadius.circular(26),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.04),
-                        blurRadius: 16,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
+                    border: Border.all(
+                      color: colors.outlineVariant.withValues(alpha: 0.4),
+                    ),
                   ),
                   child: Column(
                     children: [
                       Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.auto_awesome_rounded,
-                            color: Colors.deepPurple,
+                            color: colors.primary,
                           ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              "Your meditation journey",
-                              style: theme.textTheme.titleMedium
-                                  ?.copyWith(
-                                fontWeight: FontWeight.bold,
+                              'Your meditation journey',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: colors.onSurface,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
@@ -593,19 +549,19 @@ class _MeditationScreenState extends State<MeditationScreen> {
                         children: [
                           Expanded(
                             child: _ProgressStat(
-                              value: "$totalSessions",
-                              label: "Sessions",
+                              value: '$totalSessions',
+                              label: 'Sessions',
                             ),
                           ),
                           Container(
                             width: 1,
                             height: 42,
-                            color: Colors.grey.shade200,
+                            color: colors.outlineVariant,
                           ),
                           Expanded(
                             child: _ProgressStat(
-                              value: "$totalMinutes",
-                              label: "Minutes",
+                              value: '$totalMinutes',
+                              label: 'Minutes',
                             ),
                           ),
                         ],
@@ -627,12 +583,8 @@ class _MeditationScreenState extends State<MeditationScreen> {
 
                           await loadMeditationProgress();
                         },
-                        icon: const Icon(
-                          Icons.history_rounded,
-                        ),
-                        label: const Text(
-                          "View Meditation History",
-                        ),
+                        icon: const Icon(Icons.history_rounded),
+                        label: const Text('View Meditation History'),
                       ),
                     ],
                   ),
@@ -656,21 +608,23 @@ class _ProgressStat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
     return Column(
       children: [
         Text(
           value,
-          style: const TextStyle(
-            fontSize: 26,
-            fontWeight: FontWeight.bold,
-            color: Colors.deepPurple,
+          style: theme.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+            color: colors.primary,
           ),
         ),
         const SizedBox(height: 4),
         Text(
           label,
-          style: const TextStyle(
-            color: Colors.grey,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: colors.onSurfaceVariant,
           ),
         ),
       ],

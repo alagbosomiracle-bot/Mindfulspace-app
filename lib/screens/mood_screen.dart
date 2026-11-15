@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 
 import '../data/mood_messages.dart';
@@ -23,12 +24,12 @@ class _MoodScreenState extends State<MoodScreen> {
   bool isSaving = false;
 
   final List<Map<String, String>> moods = [
-    {"emoji": "😊", "name": "Happy"},
-    {"emoji": "😔", "name": "Sad"},
-    {"emoji": "😰", "name": "Anxious"},
-    {"emoji": "😡", "name": "Angry"},
-    {"emoji": "😴", "name": "Tired"},
-    {"emoji": "❤️", "name": "Loved"},
+    {'emoji': '😊', 'name': 'Happy'},
+    {'emoji': '😔', 'name': 'Sad'},
+    {'emoji': '😰', 'name': 'Anxious'},
+    {'emoji': '😡', 'name': 'Angry'},
+    {'emoji': '😴', 'name': 'Tired'},
+    {'emoji': '🥰', 'name': 'Loved'},
   ];
 
   @override
@@ -52,7 +53,7 @@ class _MoodScreenState extends State<MoodScreen> {
         isLoading = false;
       });
     } catch (e) {
-      debugPrint("Mood loading error: $e");
+      debugPrint('Mood loading error: $e');
 
       if (!mounted) return;
 
@@ -63,6 +64,8 @@ class _MoodScreenState extends State<MoodScreen> {
   }
 
   Future<void> selectMood(String mood) async {
+    if (isSaving) return;
+
     setState(() {
       selectedMood = mood;
       affirmation = moodMessages[mood];
@@ -83,11 +86,12 @@ class _MoodScreenState extends State<MoodScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text("Mood saved: $mood"),
+          content: Text('Mood saved: $mood'),
+          behavior: SnackBarBehavior.floating,
         ),
       );
     } catch (e) {
-      debugPrint("Mood save error: $e");
+      debugPrint('Mood save error: $e');
 
       if (!mounted) return;
 
@@ -98,8 +102,9 @@ class _MoodScreenState extends State<MoodScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            "Unable to save your mood. Please try again.",
+            'Unable to save your mood. Please try again.',
           ),
+          behavior: SnackBarBehavior.floating,
         ),
       );
     }
@@ -107,20 +112,20 @@ class _MoodScreenState extends State<MoodScreen> {
 
   String getMoodEmoji(String mood) {
     for (final item in moods) {
-      if (item["name"] == mood) {
-        return item["emoji"] ?? "💭";
+      if (item['name'] == mood) {
+        return item['emoji']!;
       }
     }
 
-    return "💭";
+    return '💜';
   }
 
   String formatDate(String dateString) {
     final date = DateTime.parse(dateString).toLocal();
 
-    return "${date.day.toString().padLeft(2, '0')}/"
-        "${date.month.toString().padLeft(2, '0')}/"
-        "${date.year}";
+    return '${date.day.toString().padLeft(2, '0')}/'
+        '${date.month.toString().padLeft(2, '0')}/'
+        '${date.year}';
   }
 
   String formatTime(String dateString) {
@@ -133,17 +138,188 @@ class _MoodScreenState extends State<MoodScreen> {
             : date.hour;
 
     final minute = date.minute.toString().padLeft(2, '0');
-    final period = date.hour >= 12 ? "PM" : "AM";
+    final period = date.hour >= 12 ? 'PM' : 'AM';
 
-    return "$hour:$minute $period";
+    return '$hour:$minute $period';
+  }
+
+  Widget _buildMoodTile(
+    BuildContext context,
+    Map<String, String> mood,
+  ) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final name = mood['name']!;
+    final isSelected = selectedMood == name;
+
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: '$name mood',
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+        width: 100,
+        height: 108,
+        decoration: BoxDecoration(
+          gradient: isSelected
+              ? LinearGradient(
+                  colors: [
+                    colors.primary,
+                    isDark
+                        ? const Color(0xFF625B85)
+                        : const Color(0xFF9B8BC5),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                )
+              : null,
+          color: isSelected ? null : colors.surface,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(
+            color: isSelected
+                ? colors.primary
+                : colors.outlineVariant.withValues(alpha: 0.45),
+            width: isSelected ? 1.5 : 1,
+          ),
+          boxShadow: [
+            if (isSelected)
+              BoxShadow(
+                color: colors.primary.withValues(
+                  alpha: isDark ? 0.18 : 0.15,
+                ),
+                blurRadius: 14,
+                offset: const Offset(0, 5),
+              ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(22),
+            onTap: isSaving ? null : () => selectMood(name),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  mood['emoji']!,
+                  style: const TextStyle(fontSize: 32),
+                ),
+                const SizedBox(height: 9),
+                Text(
+                  name,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: isSelected
+                        ? Colors.white
+                        : colors.onSurface,
+                  ),
+                ),
+                if (isSelected) ...[
+                  const SizedBox(height: 5),
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    size: 15,
+                    color: Colors.white,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHistoryCard(
+    BuildContext context,
+    Map<String, dynamic> record,
+  ) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    final mood = record['mood'].toString();
+    final createdAt = record['created_at'].toString();
+
+    return Card(
+      elevation: 0,
+      color: colors.surface,
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(
+          color: colors.outlineVariant.withValues(alpha: 0.4),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(15),
+        child: Row(
+          children: [
+            Container(
+              width: 54,
+              height: 54,
+              decoration: BoxDecoration(
+                color: colors.primary.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(17),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                getMoodEmoji(mood),
+                style: const TextStyle(fontSize: 29),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    mood,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: colors.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    formatDate(createdAt),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              formatTime(createdAt),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
     return Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text("Mood Tracker"),
+        title: const Text('Mood Tracker'),
         centerTitle: true,
+        backgroundColor: Colors.transparent,
+        foregroundColor: colors.onSurface,
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
       ),
       body: isLoading
           ? const Center(
@@ -153,274 +329,210 @@ class _MoodScreenState extends State<MoodScreen> {
               onRefresh: loadMoodData,
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
-                      "How are you feeling today?",
+                    Text(
+                      'How are you feeling today?',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: colors.onSurface,
                       ),
                     ),
-
-                    const SizedBox(height: 25),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Take a moment to check in with yourself.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
+                        height: 1.5,
+                      ),
+                    ),
+                    const SizedBox(height: 26),
 
                     Wrap(
-                      spacing: 15,
-                      runSpacing: 15,
+                      spacing: 12,
+                      runSpacing: 12,
                       alignment: WrapAlignment.center,
-                      children: moods.map((mood) {
-                        final isSelected =
-                            selectedMood == mood["name"];
-
-                        return GestureDetector(
-                          onTap: isSaving
-                              ? null
-                              : () => selectMood(
-                                    mood["name"]!,
-                                  ),
-                          child: AnimatedContainer(
-                            duration:
-                                const Duration(milliseconds: 300),
-                            width: 90,
-                            height: 90,
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? Colors.deepPurple
-                                  : Colors.grey.shade200,
-                              borderRadius:
-                                  BorderRadius.circular(20),
-                            ),
-                            child: Column(
-                              mainAxisAlignment:
-                                  MainAxisAlignment.center,
-                              children: [
-                                Text(
-                                  mood["emoji"]!,
-                                  style: const TextStyle(
-                                    fontSize: 30,
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  mood["name"]!,
-                                  style: TextStyle(
-                                    color: isSelected
-                                        ? Colors.white
-                                        : Colors.black,
-                                    fontWeight:
-                                        FontWeight.bold,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      }).toList(),
+                      children: moods
+                          .map((mood) => _buildMoodTile(context, mood))
+                          .toList(),
                     ),
 
-                    const SizedBox(height: 35),
+                    if (isSaving) ...[
+                      const SizedBox(height: 16),
+                      const Center(
+                        child: SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                          ),
+                        ),
+                      ),
+                    ],
 
-                    if (affirmation != null)
+                    if (affirmation != null) ...[
+                      const SizedBox(height: 30),
                       AnimatedContainer(
-                        duration:
-                            const Duration(milliseconds: 400),
+                        duration: const Duration(milliseconds: 300),
                         width: double.infinity,
-                        padding: const EdgeInsets.all(20),
+                        padding: const EdgeInsets.all(22),
                         decoration: BoxDecoration(
-                          color: Colors.deepPurple.shade50,
-                          borderRadius:
-                              BorderRadius.circular(20),
+                          gradient: LinearGradient(
+                            colors: isDark
+                                ? [
+                                    colors.primary.withValues(alpha: 0.20),
+                                    colors.surface,
+                                  ]
+                                : [
+                                    const Color(0xFFEDE7F6),
+                                    const Color(0xFFE8F3EF),
+                                  ],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(
+                            color: colors.primary.withValues(alpha: 0.18),
+                          ),
                         ),
                         child: Column(
                           children: [
-                            const Text(
-                              "✨ Mood Message",
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 18,
+                            Icon(
+                              Icons.auto_awesome_rounded,
+                              color: colors.primary,
+                              size: 26,
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              'A message for you',
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: colors.onSurface,
                               ),
                             ),
-                            const SizedBox(height: 15),
+                            const SizedBox(height: 12),
                             Text(
                               affirmation!,
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontSize: 18,
-                                height: 1.5,
+                              style: theme.textTheme.bodyLarge?.copyWith(
+                                height: 1.6,
+                                color: colors.onSurface,
                               ),
                             ),
                           ],
                         ),
                       ),
+                    ],
 
-                    const SizedBox(height: 35),
+                    const SizedBox(height: 34),
 
                     Row(
-                      mainAxisAlignment:
-                          MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        Column(
-                          crossAxisAlignment:
-                              CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              "Your Mood Journey 💗",
-                              style: TextStyle(
-                                fontSize: 23,
-                                fontWeight: FontWeight.bold,
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Your Mood Journey 💜',
+                                style: theme.textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: colors.onSurface,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              moodHistory.isEmpty
-                                  ? "No mood records yet."
-                                  : "${moodHistory.length} mood records",
-                              style: TextStyle(
-                                color: Colors.grey.shade600,
-                                fontSize: 15,
+                              const SizedBox(height: 5),
+                              Text(
+                                moodHistory.isEmpty
+                                    ? 'Your check-ins will live here.'
+                                    : '${moodHistory.length} mood records',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: colors.onSurfaceVariant,
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
-
-                        TextButton(
-                          onPressed: moodHistory.isEmpty
-                              ? null
-                              : () async {
-                                  await Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) =>
-                                          const MoodHistoryScreen(),
-                                    ),
-                                  );
-
-                                  if (!mounted) return;
-
-                                  loadMoodData();
-                                },
-                          child: const Text(
-                            "View All",
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                            ),
+                            ],
                           ),
                         ),
+                        if (moodHistory.isNotEmpty)
+                          TextButton(
+                            onPressed: () async {
+                              await Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      const MoodHistoryScreen(),
+                                ),
+                              );
+
+                              if (!mounted) return;
+
+                              await loadMoodData();
+                            },
+                            child: const Text('View all'),
+                          ),
                       ],
                     ),
 
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 18),
 
                     if (moodHistory.isEmpty)
-                      const Padding(
-                        padding:
-                            EdgeInsets.symmetric(vertical: 40),
-                        child: Text(
-                          "Your mood history will appear here\n"
-                          "as you check in with yourself.",
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 16,
-                            height: 1.5,
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 22,
+                          vertical: 32,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.surface,
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(
+                            color: colors.outlineVariant.withValues(
+                              alpha: 0.4,
+                            ),
                           ),
+                        ),
+                        child: Column(
+                          children: [
+                            Icon(
+                              Icons.spa_rounded,
+                              size: 34,
+                              color: colors.primary,
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              'A little space for your feelings',
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: colors.onSurface,
+                              ),
+                            ),
+                            const SizedBox(height: 7),
+                            Text(
+                              'Choose a mood above to begin your journey. '
+                              'There is no right or wrong way to feel.',
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                height: 1.5,
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
                         ),
                       )
                     else
-                      ListView.builder(
-                        shrinkWrap: true,
-                        physics:
-                            const NeverScrollableScrollPhysics(),
-                        itemCount:
-                            moodHistory.length > 3
-                                ? 3
-                                : moodHistory.length,
-                        itemBuilder: (context, index) {
-                          final record = moodHistory[index];
+                      ...moodHistory
+                          .take(3)
+                          .map((record) => _buildHistoryCard(
+                                context,
+                                record,
+                              )),
 
-                          final mood =
-                              record["mood"].toString();
-
-                          final createdAt =
-                              record["created_at"].toString();
-
-                          return Card(
-                            elevation: 1,
-                            margin:
-                                const EdgeInsets.only(bottom: 12),
-                            shape: RoundedRectangleBorder(
-                              borderRadius:
-                                  BorderRadius.circular(18),
-                            ),
-                            child: Padding(
-                              padding:
-                                  const EdgeInsets.all(16),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 55,
-                                    height: 55,
-                                    decoration: BoxDecoration(
-                                      color: Colors
-                                          .deepPurple
-                                          .shade50,
-                                      borderRadius:
-                                          BorderRadius.circular(16),
-                                    ),
-                                    child: Center(
-                                      child: Text(
-                                        getMoodEmoji(mood),
-                                        style: const TextStyle(
-                                          fontSize: 28,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-
-                                  const SizedBox(width: 15),
-
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          mood,
-                                          style: const TextStyle(
-                                            fontSize: 17,
-                                            fontWeight:
-                                                FontWeight.bold,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 5),
-                                        Text(
-                                          formatDate(createdAt),
-                                          style: TextStyle(
-                                            color:
-                                                Colors.grey.shade600,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-
-                                  Text(
-                                    formatTime(createdAt),
-                                    style: TextStyle(
-                                      color: Colors.grey.shade600,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-
-                    const SizedBox(height: 30),
+                    const SizedBox(height: 12),
                   ],
                 ),
               ),

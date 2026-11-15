@@ -9,8 +9,8 @@ class BreathingCircle extends StatefulWidget {
 
 class _BreathingCircleState extends State<BreathingCircle>
     with SingleTickerProviderStateMixin {
-  late AnimationController controller;
-  late Animation<double> animation;
+  late final AnimationController controller;
+  late final Animation<double> animation;
 
   @override
   void initState() {
@@ -42,9 +42,26 @@ class _BreathingCircleState extends State<BreathingCircle>
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    final gradientColors = isDark
+        ? const [
+            Color(0xFF786B9F),
+            Color(0xFF477F79),
+          ]
+        : const [
+            Color(0xFF9D9FE8),
+            Color(0xFF79C9BD),
+          ];
+
+    final glowColor = isDark
+        ? const Color(0xFF9C8BD0)
+        : const Color(0xFF7E8CE0);
+
     return AnimatedBuilder(
       animation: animation,
-      builder: (_, child) {
+      builder: (context, child) {
         return Container(
           width: animation.value + 28,
           height: animation.value + 28,
@@ -52,7 +69,9 @@ class _BreathingCircleState extends State<BreathingCircle>
             shape: BoxShape.circle,
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF7E8CE0).withValues(alpha: 0.18),
+                color: glowColor.withValues(
+                  alpha: isDark ? 0.24 : 0.18,
+                ),
                 blurRadius: 30,
                 spreadRadius: 8,
               ),
@@ -62,13 +81,10 @@ class _BreathingCircleState extends State<BreathingCircle>
             child: Container(
               width: animation.value,
               height: animation.value,
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: LinearGradient(
-                  colors: [
-                    Color(0xFF9D9FE8),
-                    Color(0xFF79C9BD),
-                  ],
+                  colors: gradientColors,
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),

@@ -1,4 +1,7 @@
+
 import 'package:flutter/material.dart';
+
+import '../theme/design_tokens.dart';
 
 class WellnessCard extends StatelessWidget {
   final IconData icon;
@@ -16,44 +19,72 @@ class WellnessCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
     return Container(
-      padding: const EdgeInsets.all(18),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: Space.md,
+        vertical: Space.lg,
+      ),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
+        color: colors.surface,
+        borderRadius: Corner.cardRadius,
+        border: Border.all(
+          color: color.withValues(alpha: 0.14),
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: .05),
+            color: (isDark ? Colors.black : color).withValues(
+              alpha: isDark ? 0.12 : 0.045,
+            ),
             blurRadius: 18,
-            offset: const Offset(0, 8),
-          )
+            offset: const Offset(0, 5),
+          ),
         ],
       ),
       child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
         children: [
-
-          CircleAvatar(
-            radius: 26,
-            backgroundColor: color.withValues(alpha: .15),
-            child: Icon(icon, color: color),
-          ),
-
-          const SizedBox(height: 14),
-
-          Text(
-            value,
-            style: const TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 22,
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: Corner.mediumRadius,
+            ),
+            alignment: Alignment.center,
+            child: Icon(
+              icon,
+              color: color,
+              size: 26,
             ),
           ),
-
-          const SizedBox(height: 6),
-
+          const SizedBox(height: Space.md),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.headlineSmall?.copyWith(
+              color: colors.onSurface,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.5,
+            ),
+          ),
+          const SizedBox(height: Space.xs),
           Text(
             title,
-            style: TextStyle(
-              color: Colors.grey.shade700,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.onSurfaceVariant,
+              fontWeight: FontWeight.w400,
+              height: 1.4,
             ),
           ),
         ],

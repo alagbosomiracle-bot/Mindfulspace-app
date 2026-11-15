@@ -1,7 +1,7 @@
+
 import 'package:flutter/material.dart';
 
 class MeditationTimer extends StatelessWidget {
-
   final String time;
 
   const MeditationTimer({
@@ -11,14 +11,17 @@ class MeditationTimer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
 
     return Text(
       time,
-      style: const TextStyle(
+      textAlign: TextAlign.center,
+      style: theme.textTheme.headlineLarge?.copyWith(
         fontSize: 42,
-        fontWeight: FontWeight.bold,
+        fontWeight: FontWeight.w700,
+        color: theme.colorScheme.onSurface,
       ),
     );
-
   }
 }
+

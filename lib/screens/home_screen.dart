@@ -1,12 +1,14 @@
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../controllers/theme_controller.dart';
+import '../services/dashboard_service.dart';
 import '../widgets/premium_header.dart';
 import '../widgets/growth_garden_card.dart';
 import '../widgets/wellness_card.dart';
 import '../widgets/daily_quote_card.dart';
 import '../widgets/dashboard_card.dart';
-import '../services/dashboard_service.dart';
 
 import 'journal_screen.dart';
 import 'mood_screen.dart';
@@ -14,7 +16,6 @@ import 'meditation_screen.dart';
 import 'affirmation_screen.dart';
 import 'reflection_screen.dart';
 import 'settings_screen.dart';
-import '../controllers/theme_controller.dart';
 
 class HomeScreen extends StatefulWidget {
   final ThemeController themeController;
@@ -32,12 +33,11 @@ class _HomeScreenState extends State<HomeScreen> {
   final DashboardService dashboardService = DashboardService();
 
   int journalCount = 0;
-  String latestMood = "No Mood";
+  String latestMood = 'No Mood';
   int meditationMinutes = 0;
   int dayStreak = 0;
 
   bool loading = true;
-
   int gardenRefreshTrigger = 0;
 
   @override
@@ -49,12 +49,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> loadDashboard() async {
     try {
       final journals = await dashboardService.getJournalCount();
-
       final mood = await dashboardService.getLatestMood();
-
-      final meditation =
-          await dashboardService.getMeditationMinutes();
-
+      final meditation = await dashboardService.getMeditationMinutes();
       final streak = await dashboardService.getDayStreak();
 
       if (!mounted) return;
@@ -67,7 +63,7 @@ class _HomeScreenState extends State<HomeScreen> {
         loading = false;
       });
     } catch (e) {
-      debugPrint("Dashboard Error: $e");
+      debugPrint('Dashboard Error: $e');
 
       if (!mounted) return;
 
@@ -80,248 +76,277 @@ class _HomeScreenState extends State<HomeScreen> {
   String getGreeting() {
     final hour = DateTime.now().hour;
 
-    if (hour < 12) {
-      return "Good Morning ☀️";
-    }
-
-    if (hour < 17) {
-      return "Good Afternoon 🌤️";
-    }
-
-    return "Good Evening 🌙";
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    return 'Good evening';
   }
 
   String getUserName() {
     final user = Supabase.instance.client.auth.currentUser;
 
-    return user?.userMetadata?['name'] ??
-        user?.email?.split('@').first ??
-        "Friend";
+    final metadataName = user?.userMetadata?['name']?.toString().trim();
+
+    if (metadataName != null && metadataName.isNotEmpty) {
+      return metadataName;
+    }
+
+    final emailName = user?.email?.split('@').first;
+
+    if (emailName != null && emailName.isNotEmpty) {
+      return emailName;
+    }
+
+    return 'Friend';
+  }
+
+  Future<void> refreshAfterScreenReturn() async {
+    if (!mounted) return;
+
+    setState(() {
+      gardenRefreshTrigger++;
+    });
+
+    await loadDashboard();
+  }
+
+  Future<void> openJournal() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const JournalScreen(),
+      ),
+    );
+
+    await refreshAfterScreenReturn();
+  }
+
+  Future<void> openMood() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const MoodScreen(),
+      ),
+    );
+
+    await refreshAfterScreenReturn();
+  }
+
+  Future<void> openMeditation() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const MeditationScreen(),
+      ),
+    );
+
+    await refreshAfterScreenReturn();
+  }
+
+  void openSettings() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SettingsScreen(
+          themeController: widget.themeController,
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final name = getUserName();
 
     return Scaffold(
-      backgroundColor: const Color(0xffF6F7FB),
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            children: [
-              // HEADER
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: PremiumHeader(
-                      greeting: getGreeting(),
-                      name: name,
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.settings),
-                    tooltip: "Settings",
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => SettingsScreen(
-                            themeController:
-                                widget.themeController,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 25),
-
-              // GROWTH GARDEN
-              GrowthGardenCard(
-                refreshTrigger: gardenRefreshTrigger,
-              ),
-
-              const SizedBox(height: 25),
-
-              // WELLNESS CARDS
-              if (loading)
-                const Padding(
-                  padding: EdgeInsets.all(20),
-                  child: CircularProgressIndicator(),
-                )
-              else
-                GridView.count(
-                  shrinkWrap: true,
-                  physics:
-                      const NeverScrollableScrollPhysics(),
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 16,
-                  mainAxisSpacing: 16,
-                  childAspectRatio: 1.1,
+        child: RefreshIndicator(
+          onRefresh: loadDashboard,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Welcome section and settings
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    WellnessCard(
-                      icon: Icons.local_fire_department,
-                      title: "Day Streak",
-                      value: "$dayStreak",
-                      color: Colors.orange,
+                    Expanded(
+                      child: PremiumHeader(
+                        greeting: getGreeting(),
+                        name: name,
+                      ),
                     ),
-                    WellnessCard(
-                      icon: Icons.favorite,
-                      title: "Mood",
-                      value: latestMood,
-                      color: Colors.pink,
-                    ),
-                    WellnessCard(
-                      icon: Icons.menu_book,
-                      title: "Journal",
-                      value: "$journalCount",
-                      color: Colors.deepPurple,
-                    ),
-                    WellnessCard(
-                      icon: Icons.self_improvement,
-                      title: "Meditation",
-                      value: "${meditationMinutes}m",
-                      color: Colors.teal,
+                    const SizedBox(width: 8),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Material(
+                        color: colors.surface,
+                        shape: const CircleBorder(),
+                        child: IconButton(
+                          tooltip: 'Settings',
+                          onPressed: openSettings,
+                          icon: const Icon(Icons.settings_outlined),
+                          color: colors.primary,
+                        ),
+                      ),
                     ),
                   ],
                 ),
 
-              const SizedBox(height: 30),
+                const SizedBox(height: 28),
 
-              // DAILY QUOTE
-              const DailyQuoteCard(),
-
-              const SizedBox(height: 30),
-
-              // QUICK ACTIONS TITLE
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  "Quick Actions",
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleLarge,
+                // Growth Garden
+                _SectionHeading(
+                  title: 'Your Growth Garden',
+                  subtitle: 'Small steps help you grow.',
                 ),
-              ),
+                const SizedBox(height: 14),
 
-              const SizedBox(height: 15),
+                GrowthGardenCard(
+                  refreshTrigger: gardenRefreshTrigger,
+                ),
 
-              // QUICK ACTION CARDS
-              GridView.count(
-                shrinkWrap: true,
-                physics:
-                    const NeverScrollableScrollPhysics(),
-                crossAxisCount: 2,
-                crossAxisSpacing: 18,
-                mainAxisSpacing: 18,
-                childAspectRatio: 0.95,
-                children: [
-                  // JOURNAL
-                  DashboardCard(
-                    icon: Icons.menu_book,
-                    title: "Journal",
-                    subtitle: "Write freely",
-                    onTap: () async {
-                      await Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              const JournalScreen(),
-                        ),
-                      );
+                const SizedBox(height: 30),
 
-                      if (!mounted) return;
+                // Wellness overview
+                _SectionHeading(
+                  title: 'Your wellness',
+                  subtitle: 'A little progress is still progress.',
+                ),
+                const SizedBox(height: 14),
 
-                      await loadDashboard();
-
-                      if (!mounted) return;
-
-                      setState(() {
-                        gardenRefreshTrigger++;
-                      });
-                    },
+                if (loading)
+                  const Center(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 32),
+                      child: CircularProgressIndicator(),
+                    ),
+                  )
+                else
+                  GridView.count(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 14,
+                    mainAxisSpacing: 14,
+                    childAspectRatio: 1.08,
+                    children: [
+                      WellnessCard(
+                        icon: Icons.local_fire_department_rounded,
+                        title: 'Day streak',
+                        value: '$dayStreak',
+                        color: const Color(0xFFE59A54),
+                      ),
+                      WellnessCard(
+                        icon: Icons.favorite_rounded,
+                        title: 'Latest mood',
+                        value: latestMood,
+                        color: const Color(0xFFD77B9A),
+                      ),
+                      WellnessCard(
+                        icon: Icons.menu_book_rounded,
+                        title: 'Journal entries',
+                        value: '$journalCount',
+                        color: const Color(0xFF8670C9),
+                      ),
+                      WellnessCard(
+                        icon: Icons.self_improvement_rounded,
+                        title: 'Meditation',
+                        value: '${meditationMinutes}m',
+                        color: const Color(0xFF5A9F91),
+                      ),
+                    ],
                   ),
 
-                  // MOOD
-                  DashboardCard(
-                    icon: Icons.favorite,
-                    title: "Mood",
-                    subtitle: "Track feelings",
-                    onTap: () async {
-                      await Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              const MoodScreen(),
-                        ),
-                      );
+                const SizedBox(height: 30),
 
-                      if (!mounted) return;
+                // Daily inspiration
+                const DailyQuoteCard(),
 
-                      await loadDashboard();
-                    },
+                const SizedBox(height: 30),
+
+                // Quick actions
+                _SectionHeading(
+                  title: 'Quick actions',
+                  subtitle: 'Choose what you need today.',
+                ),
+                const SizedBox(height: 14),
+
+                GridView.count(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 14,
+                  mainAxisSpacing: 14,
+                  childAspectRatio: 0.98,
+                  children: [
+                    DashboardCard(
+                      icon: Icons.menu_book_rounded,
+                      title: 'Journal',
+                      subtitle: 'Write freely',
+                      onTap: openJournal,
+                    ),
+                    DashboardCard(
+                      icon: Icons.favorite_rounded,
+                      title: 'Mood',
+                      subtitle: 'Check in with yourself',
+                      onTap: openMood,
+                    ),
+                    DashboardCard(
+                      icon: Icons.self_improvement_rounded,
+                      title: 'Meditation',
+                      subtitle: 'Pause and breathe',
+                      onTap: openMeditation,
+                    ),
+                    DashboardCard(
+                      icon: Icons.history_rounded,
+                      title: 'Reflection',
+                      subtitle: 'Look at your journey',
+                      onTap: () async {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const ReflectionScreen(),
+                          ),
+                        );
+                        await refreshAfterScreenReturn();
+                      },
+                    ),
+                    DashboardCard(
+                      icon: Icons.auto_awesome_rounded,
+                      title: 'Affirmations',
+                      subtitle: 'Words to encourage you',
+                      onTap: () async {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const AffirmationScreen(),
+                          ),
+                        );
+                        await refreshAfterScreenReturn();
+                      },
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 20),
+
+                Center(
+                  child: Text(
+                    'Take your time. You are growing.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                      letterSpacing: 0.2,
+                    ),
                   ),
-
-                  // MEDITATION
-                  DashboardCard(
-                    icon: Icons.self_improvement,
-                    title: "Meditation",
-                    subtitle: "Relax",
-                    onTap: () async {
-                      await Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              const MeditationScreen(),
-                        ),
-                      );
-
-                      if (!mounted) return;
-
-                      await loadDashboard();
-                    },
-                  ),
-
-                  // REFLECTION
-                  DashboardCard(
-                    icon: Icons.history,
-                    title: "Reflection",
-                    subtitle: "Your journey",
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              const ReflectionScreen(),
-                        ),
-                      );
-                    },
-                  ),
-
-                  // AFFIRMATIONS
-                  DashboardCard(
-                    icon: Icons.auto_awesome,
-                    title: "Affirmations",
-                    subtitle: "Stay Positive",
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              const AffirmationScreen(),
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 40),
-            ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -329,3 +354,38 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+class _SectionHeading extends StatelessWidget {
+  final String title;
+  final String subtitle;
+
+  const _SectionHeading({
+    required this.title,
+    required this.subtitle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.3,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          subtitle,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: colors.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+}
