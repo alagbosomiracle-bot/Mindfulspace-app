@@ -55,8 +55,8 @@ class _ReflectionScreenState extends State<ReflectionScreen> {
 
         isLoading = false;
       });
-    } catch (e) {
-      debugPrint("Reflection Error: $e");
+    } catch (error) {
+      debugPrint('Reflection data load failed (${error.runtimeType}).');
 
       if (!mounted) return;
 

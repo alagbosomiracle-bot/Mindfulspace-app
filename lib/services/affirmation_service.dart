@@ -22,7 +22,7 @@ class AffirmationService {
   Future<void> addFavorite(String affirmation) async {
     final user = supabase.auth.currentUser;
 
-    if (user == null) return;
+    if (user == null) throw AuthSessionMissingException();
 
     await supabase.from('affirmation_favorites').insert({
       'user_id': user.id,
@@ -34,7 +34,7 @@ class AffirmationService {
   Future<void> removeFavorite(String affirmation) async {
     final user = supabase.auth.currentUser;
 
-    if (user == null) return;
+    if (user == null) throw AuthSessionMissingException();
 
     await supabase
         .from('affirmation_favorites')

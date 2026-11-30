@@ -34,8 +34,8 @@ class _MeditationHistoryScreenState
         meditationHistory = data;
         isLoading = false;
       });
-    } catch (e) {
-      debugPrint('Meditation history error: $e');
+    } catch (error) {
+      debugPrint('Meditation history load failed (${error.runtimeType}).');
 
       if (!mounted) return;
 

@@ -58,8 +58,8 @@ class _GrowthGardenCardState extends State<GrowthGardenCard> {
         stage = gardenStage;
         loading = false;
       });
-    } catch (e) {
-      debugPrint('Garden Error: $e');
+    } catch (error) {
+      debugPrint('Growth garden load failed (${error.runtimeType}).');
 
       if (!mounted) return;
 

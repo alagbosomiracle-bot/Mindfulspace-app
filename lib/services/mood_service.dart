@@ -6,7 +6,7 @@ class MoodService {
   Future<void> saveMood(String mood) async {
     final user = supabase.auth.currentUser;
 
-    if (user == null) return;
+    if (user == null) throw AuthSessionMissingException();
 
     await supabase.from('moods').insert({
       'user_id': user.id,

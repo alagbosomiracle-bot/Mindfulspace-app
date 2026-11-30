@@ -21,8 +21,8 @@ class AffirmationController extends ChangeNotifier {
   Future<void> loadFavorites() async {
     try {
       favorites = await _service.getFavorites();
-    } catch (e) {
-      debugPrint("Favorites loading error: $e");
+    } catch (error) {
+      debugPrint('Favorite loading failed (${error.runtimeType}).');
     }
 
     isLoading = false;
@@ -47,8 +47,8 @@ class AffirmationController extends ChangeNotifier {
       }
 
       notifyListeners();
-    } catch (e) {
-      debugPrint("Favorite error: $e");
+    } catch (error) {
+      debugPrint('Favorite update failed (${error.runtimeType}).');
     }
   }
 

@@ -3,13 +3,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class JournalService {
   final supabase = Supabase.instance.client;
 
-  Future<void> addEntry(
-    String text,
-    String mood,
-  ) async {
+  Future<void> addEntry(String text, String mood) async {
     final user = supabase.auth.currentUser;
 
-    if (user == null) return;
+    if (user == null) {
+      throw StateError('Authentication required.');
+    }
 
     await supabase.from('journal_entries').insert({
       'content': text,
@@ -22,7 +21,9 @@ class JournalService {
   Future<List<Map<String, dynamic>>> getEntries() async {
     final user = supabase.auth.currentUser;
 
-    if (user == null) return [];
+    if (user == null) {
+      throw StateError('Authentication required.');
+    }
 
     final data = await supabase
         .from('journal_entries')
@@ -34,9 +35,21 @@ class JournalService {
   }
 
   Future<void> deleteEntry(int id) async {
-    await supabase
+    final user = supabase.auth.currentUser;
+
+    if (user == null) {
+      throw StateError('Authentication required.');
+    }
+
+    final deleted = await supabase
         .from('journal_entries')
         .delete()
-        .eq('id', id);
+        .eq('id', id)
+        .eq('user_id', user.id)
+        .select('id');
+
+    if (deleted.isEmpty) {
+      throw StateError('Unable to delete reflection.');
+    }
   }
 }

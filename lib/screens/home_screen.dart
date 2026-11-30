@@ -1,8 +1,8 @@
-
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../controllers/theme_controller.dart';
+import '../services/auth_service.dart';
 import '../services/dashboard_service.dart';
 import '../widgets/premium_header.dart';
 import '../widgets/growth_garden_card.dart';
@@ -19,10 +19,14 @@ import 'settings_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final ThemeController themeController;
+  final String userId;
+  final AuthService? authService;
 
   const HomeScreen({
     super.key,
     required this.themeController,
+    required this.userId,
+    this.authService,
   });
 
   @override
@@ -30,7 +34,8 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final DashboardService dashboardService = DashboardService();
+  late DashboardService dashboardService;
+  late AuthService _authService;
 
   int journalCount = 0;
   String latestMood = 'No Mood';
@@ -38,36 +43,84 @@ class _HomeScreenState extends State<HomeScreen> {
   int dayStreak = 0;
 
   bool loading = true;
+  String displayName = 'Friend';
   int gardenRefreshTrigger = 0;
+  int _loadGeneration = 0;
 
   @override
   void initState() {
     super.initState();
+    _authService = widget.authService ?? SupabaseAuthService();
+    dashboardService = DashboardService(userId: widget.userId);
     loadDashboard();
   }
 
-  Future<void> loadDashboard() async {
-    try {
-      final journals = await dashboardService.getJournalCount();
-      final mood = await dashboardService.getLatestMood();
-      final meditation = await dashboardService.getMeditationMinutes();
-      final streak = await dashboardService.getDayStreak();
+  @override
+  void didUpdateWidget(covariant HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.userId != widget.userId ||
+        !identical(oldWidget.authService, widget.authService)) {
+      _loadGeneration++;
+      setState(() {
+        journalCount = 0;
+        latestMood = 'No Mood';
+        meditationMinutes = 0;
+        dayStreak = 0;
+        displayName = 'Friend';
+        gardenRefreshTrigger++;
+        loading = true;
+      });
+      dashboardService = DashboardService(userId: widget.userId);
+      _authService = widget.authService ?? SupabaseAuthService();
+      loadDashboard();
+    }
+  }
 
-      if (!mounted) return;
+  Future<void> loadDashboard() async {
+    final generation = ++_loadGeneration;
+    final userId = widget.userId;
+
+    try {
+      final results = await Future.wait<dynamic>([
+        _authService.getCurrentUserName(),
+        dashboardService.getJournalCount(),
+        dashboardService.getLatestMood(),
+        dashboardService.getMeditationMinutes(),
+        dashboardService.getDayStreak(),
+      ]);
+
+      if (!mounted ||
+          generation != _loadGeneration ||
+          widget.userId != userId ||
+          Supabase.instance.client.auth.currentUser?.id != userId) {
+        return;
+      }
+
+      final name = results[0] as String?;
+      final journals = results[1] as int;
+      final mood = results[2] as String;
+      final meditation = results[3] as int;
+      final streak = results[4] as int;
 
       setState(() {
+        displayName = name?.trim().isNotEmpty == true ? name!.trim() : 'Friend';
         journalCount = journals;
         latestMood = mood;
         meditationMinutes = meditation;
         dayStreak = streak;
         loading = false;
       });
-    } catch (e) {
-      debugPrint('Dashboard Error: $e');
+    } catch (error) {
+      debugPrint('Dashboard refresh failed (${error.runtimeType}).');
 
-      if (!mounted) return;
+      if (!mounted ||
+          generation != _loadGeneration ||
+          widget.userId != userId) {
+        return;
+      }
 
       setState(() {
+        displayName = 'Friend';
         loading = false;
       });
     }
@@ -79,24 +132,6 @@ class _HomeScreenState extends State<HomeScreen> {
     if (hour < 12) return 'Good morning';
     if (hour < 17) return 'Good afternoon';
     return 'Good evening';
-  }
-
-  String getUserName() {
-    final user = Supabase.instance.client.auth.currentUser;
-
-    final metadataName = user?.userMetadata?['name']?.toString().trim();
-
-    if (metadataName != null && metadataName.isNotEmpty) {
-      return metadataName;
-    }
-
-    final emailName = user?.email?.split('@').first;
-
-    if (emailName != null && emailName.isNotEmpty) {
-      return emailName;
-    }
-
-    return 'Friend';
   }
 
   Future<void> refreshAfterScreenReturn() async {
@@ -112,9 +147,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> openJournal() async {
     await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => const JournalScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const JournalScreen()),
     );
 
     await refreshAfterScreenReturn();
@@ -123,9 +156,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> openMood() async {
     await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => const MoodScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const MoodScreen()),
     );
 
     await refreshAfterScreenReturn();
@@ -134,9 +165,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> openMeditation() async {
     await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => const MeditationScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const MeditationScreen()),
     );
 
     await refreshAfterScreenReturn();
@@ -146,9 +175,7 @@ class _HomeScreenState extends State<HomeScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => SettingsScreen(
-          themeController: widget.themeController,
-        ),
+        builder: (_) => SettingsScreen(themeController: widget.themeController),
       ),
     );
   }
@@ -157,7 +184,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final name = getUserName();
+    final name = displayName;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -175,10 +202,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: PremiumHeader(
-                        greeting: getGreeting(),
-                        name: name,
-                      ),
+                      child: PremiumHeader(greeting: getGreeting(), name: name),
                     ),
                     const SizedBox(width: 8),
                     Padding(
@@ -206,9 +230,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 14),
 
-                GrowthGardenCard(
-                  refreshTrigger: gardenRefreshTrigger,
-                ),
+                GrowthGardenCard(refreshTrigger: gardenRefreshTrigger),
 
                 const SizedBox(height: 30),
 
@@ -358,10 +380,7 @@ class _SectionHeading extends StatelessWidget {
   final String title;
   final String subtitle;
 
-  const _SectionHeading({
-    required this.title,
-    required this.subtitle,
-  });
+  const _SectionHeading({required this.title, required this.subtitle});
 
   @override
   Widget build(BuildContext context) {

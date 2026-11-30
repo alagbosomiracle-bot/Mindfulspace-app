@@ -30,8 +30,8 @@ class _MoodHistoryScreenState extends State<MoodHistoryScreen> {
         moodHistory = data;
         isLoading = false;
       });
-    } catch (e) {
-      debugPrint('Mood history error: $e');
+    } catch (error) {
+      debugPrint('Mood history load failed (${error.runtimeType}).');
 
       if (!mounted) return;
 

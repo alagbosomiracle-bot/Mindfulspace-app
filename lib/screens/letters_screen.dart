@@ -105,7 +105,10 @@ class _LettersScreenState extends State<LettersScreen> {
 
                     const SnackBar(
 
-                      content: Text("Letter saved successfully."),
+                      content: Text(
+                        'This feature is not available yet. '
+                        'Your letter has not been saved.',
+                      ),
 
                     ),
 

@@ -60,8 +60,8 @@ class _MeditationScreenState extends State<MeditationScreen> {
         totalSessions = history.length;
         isLoadingProgress = false;
       });
-    } catch (e) {
-      debugPrint('Meditation progress error: $e');
+    } catch (error) {
+      debugPrint('Meditation progress load failed (${error.runtimeType}).');
 
       if (!mounted) return;
 
@@ -102,8 +102,12 @@ class _MeditationScreenState extends State<MeditationScreen> {
       setState(() {
         currentSound = fileName;
       });
-    } catch (e) {
-      debugPrint('Audio Error: $e');
+    } catch (error) {
+      debugPrint('Ambient audio playback failed (${error.runtimeType}).');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unable to play this sound. Try again.')),
+      );
     }
   }
 
@@ -111,14 +115,16 @@ class _MeditationScreenState extends State<MeditationScreen> {
     timer?.cancel();
     await player.stop();
 
+    var sessionSaved = true;
     try {
       await _meditationService.saveSession(selectedMinutes);
 
       if (!mounted) return;
 
       await loadMeditationProgress();
-    } catch (e) {
-      debugPrint('Meditation save error: $e');
+    } catch (error) {
+      sessionSaved = false;
+      debugPrint('Meditation session save failed (${error.runtimeType}).');
     }
 
     if (!mounted) return;
@@ -135,9 +141,12 @@ class _MeditationScreenState extends State<MeditationScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Session Complete 🌿'),
         content: Text(
-          'You completed a $selectedMinutes-minute meditation.\n\n'
-          'You took a moment for yourself today.\n\n'
-          'Be proud of that.',
+          sessionSaved
+              ? 'You completed a $selectedMinutes-minute meditation.\n\n'
+                    'You took a moment for yourself today.\n\n'
+                    'Be proud of that.'
+              : 'Your meditation ended, but we couldn’t save it to your history. '
+                    'Your progress was not recorded. Please check your connection.',
         ),
         actions: [
           TextButton(

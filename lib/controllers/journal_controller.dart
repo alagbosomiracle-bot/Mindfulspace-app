@@ -18,8 +18,8 @@ class JournalController extends ChangeNotifier {
 
     try {
       entries = await _service.getEntries();
-    } catch (e) {
-      debugPrint(e.toString());
+    } catch (error) {
+      debugPrint('Journal entry load failed (${error.runtimeType}).');
     }
 
     isLoading = false;
@@ -38,8 +38,8 @@ class JournalController extends ChangeNotifier {
       textController.clear();
 
       await loadEntries();
-    } catch (e) {
-      debugPrint(e.toString());
+    } catch (error) {
+      debugPrint('Journal entry save failed (${error.runtimeType}).');
     }
   }
 

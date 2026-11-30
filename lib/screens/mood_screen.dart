@@ -52,8 +52,8 @@ class _MoodScreenState extends State<MoodScreen> {
         moodHistory = history;
         isLoading = false;
       });
-    } catch (e) {
-      debugPrint('Mood loading error: $e');
+    } catch (error) {
+      debugPrint('Mood data load failed (${error.runtimeType}).');
 
       if (!mounted) return;
 
@@ -66,6 +66,7 @@ class _MoodScreenState extends State<MoodScreen> {
   Future<void> selectMood(String mood) async {
     if (isSaving) return;
 
+    final previousMood = selectedMood;
     setState(() {
       selectedMood = mood;
       affirmation = moodMessages[mood];
@@ -74,28 +75,14 @@ class _MoodScreenState extends State<MoodScreen> {
 
     try {
       await _moodService.saveMood(mood);
-
-      final history = await _moodService.getMoodHistory();
-
-      if (!mounted) return;
-
-      setState(() {
-        moodHistory = history;
-        isSaving = false;
-      });
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Mood saved: $mood'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    } catch (e) {
-      debugPrint('Mood save error: $e');
+    } catch (error) {
+      debugPrint('Mood save failed (${error.runtimeType}).');
 
       if (!mounted) return;
 
       setState(() {
+        selectedMood = previousMood;
+        affirmation = previousMood == null ? null : moodMessages[previousMood];
         isSaving = false;
       });
 
@@ -107,7 +94,38 @@ class _MoodScreenState extends State<MoodScreen> {
           behavior: SnackBarBehavior.floating,
         ),
       );
+      return;
     }
+
+    if (!mounted) return;
+
+    var historyRefreshed = true;
+    try {
+      final history = await _moodService.getMoodHistory();
+      if (!mounted) return;
+      setState(() {
+        moodHistory = history;
+      });
+    } catch (error) {
+      historyRefreshed = false;
+      debugPrint('Mood history refresh failed (${error.runtimeType}).');
+    }
+
+    if (!mounted) return;
+    setState(() {
+      isSaving = false;
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          historyRefreshed
+              ? 'Mood saved: $mood'
+              : 'Mood saved, but your history could not refresh. Try again.',
+        ),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   String getMoodEmoji(String mood) {

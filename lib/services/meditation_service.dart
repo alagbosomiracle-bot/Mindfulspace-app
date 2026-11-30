@@ -6,7 +6,7 @@ class MeditationService {
   Future<void> saveSession(int minutes) async {
     final user = supabase.auth.currentUser;
 
-    if (user == null) return;
+    if (user == null) throw AuthSessionMissingException();
 
     await supabase.from('meditation_sessions').insert({
       'user_id': user.id,

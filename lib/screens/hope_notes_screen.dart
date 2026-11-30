@@ -60,7 +60,10 @@ class _HopeNotesScreenState extends State<HopeNotesScreen> {
                 onPressed: () {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text("Hope Note saved."),
+                      content: Text(
+                        'This feature is not available yet. '
+                        'Your note has not been saved.',
+                      ),
                     ),
                   );
                 },

@@ -15,3 +15,9 @@ A few resources to get you started if this is your first Flutter project:
 For help getting started with Flutter development, view the
 [online documentation](https://docs.flutter.dev/), which offers tutorials,
 samples, guidance on mobile development, and a full API reference.
+
+## Database security and migrations
+
+See [the database security and migration notes](docs/database/security-and-migrations.md)
+for the application table contract, evidence gaps, and read-only Supabase
+metadata verification queries.

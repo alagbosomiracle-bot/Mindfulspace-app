@@ -2,29 +2,36 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 class DashboardService {
   final supabase = Supabase.instance.client;
+  final String? userId;
+
+  DashboardService({this.userId});
+
+  User? get _activeUser => supabase.auth.currentUser;
+
+  String? get _ownedUserId => userId ?? _activeUser?.id;
 
   Future<int> getJournalCount() async {
-    final user = supabase.auth.currentUser;
+    final userId = _ownedUserId;
 
-    if (user == null) return 0;
+    if (userId == null || _activeUser?.id != userId) return 0;
 
     final data = await supabase
         .from('journal_entries')
         .select('id')
-        .eq('user_id', user.id);
+        .eq('user_id', userId);
 
     return data.length;
   }
 
   Future<String> getLatestMood() async {
-    final user = supabase.auth.currentUser;
+    final userId = _ownedUserId;
 
-    if (user == null) return "No Mood";
+    if (userId == null || _activeUser?.id != userId) return "No Mood";
 
     final data = await supabase
         .from('moods')
         .select('mood')
-        .eq('user_id', user.id)
+        .eq('user_id', userId)
         .order('created_at', ascending: false)
         .limit(1);
 
@@ -34,14 +41,14 @@ class DashboardService {
   }
 
   Future<int> getMeditationMinutes() async {
-    final user = supabase.auth.currentUser;
+    final userId = _ownedUserId;
 
-    if (user == null) return 0;
+    if (userId == null || _activeUser?.id != userId) return 0;
 
     final data = await supabase
         .from('meditation_sessions')
         .select('minutes')
-        .eq('user_id', user.id);
+        .eq('user_id', userId);
 
     int total = 0;
 
@@ -57,24 +64,24 @@ class DashboardService {
   }
 
   Future<int> getDayStreak() async {
-    final user = supabase.auth.currentUser;
+    final userId = _ownedUserId;
 
-    if (user == null) return 0;
+    if (userId == null || _activeUser?.id != userId) return 0;
 
     final journalData = await supabase
         .from('journal_entries')
         .select('created_at')
-        .eq('user_id', user.id);
+        .eq('user_id', userId);
 
     final moodData = await supabase
         .from('moods')
         .select('created_at')
-        .eq('user_id', user.id);
+        .eq('user_id', userId);
 
     final meditationData = await supabase
         .from('meditation_sessions')
         .select('created_at')
-        .eq('user_id', user.id);
+        .eq('user_id', userId);
 
     final Set<String> activeDates = {};
 
@@ -84,13 +91,9 @@ class DashboardService {
 
         if (createdAt == null) continue;
 
-        final date = DateTime.parse(
-          createdAt.toString(),
-        ).toLocal();
+        final date = DateTime.parse(createdAt.toString()).toLocal();
 
-        activeDates.add(
-          '${date.year}-${date.month}-${date.day}',
-        );
+        activeDates.add('${date.year}-${date.month}-${date.day}');
       }
     }
 
@@ -108,12 +111,9 @@ class DashboardService {
       currentDate.day,
     );
 
-    final todayKey =
-        '${today.year}-${today.month}-${today.day}';
+    final todayKey = '${today.year}-${today.month}-${today.day}';
 
-    final yesterday = today.subtract(
-      const Duration(days: 1),
-    );
+    final yesterday = today.subtract(const Duration(days: 1));
 
     final yesterdayKey =
         '${yesterday.year}-${yesterday.month}-${yesterday.day}';
@@ -136,8 +136,7 @@ class DashboardService {
     int streak = 0;
 
     while (true) {
-      final key =
-          '${currentDate.year}-${currentDate.month}-${currentDate.day}';
+      final key = '${currentDate.year}-${currentDate.month}-${currentDate.day}';
 
       if (!activeDates.contains(key)) {
         break;
@@ -145,9 +144,7 @@ class DashboardService {
 
       streak++;
 
-      currentDate = currentDate.subtract(
-        const Duration(days: 1),
-      );
+      currentDate = currentDate.subtract(const Duration(days: 1));
     }
 
     return streak;
