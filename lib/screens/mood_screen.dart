@@ -6,14 +6,17 @@ import '../services/mood_service.dart';
 import 'mood_history_screen.dart';
 
 class MoodScreen extends StatefulWidget {
-  const MoodScreen({super.key});
+  final String? userId;
+  final MoodService? moodService;
+
+  const MoodScreen({super.key, this.userId, this.moodService});
 
   @override
   State<MoodScreen> createState() => _MoodScreenState();
 }
 
 class _MoodScreenState extends State<MoodScreen> {
-  final MoodService _moodService = MoodService();
+  late MoodService _moodService;
 
   String? selectedMood;
   String? affirmation;
@@ -22,6 +25,8 @@ class _MoodScreenState extends State<MoodScreen> {
 
   bool isLoading = true;
   bool isSaving = false;
+  bool loadError = false;
+  int _loadGeneration = 0;
 
   final List<Map<String, String>> moods = [
     {'emoji': '😊', 'name': 'Happy'},
@@ -35,15 +40,55 @@ class _MoodScreenState extends State<MoodScreen> {
   @override
   void initState() {
     super.initState();
+    _moodService =
+        widget.moodService ?? MoodService(userId: widget.userId);
     loadMoodData();
   }
 
-  Future<void> loadMoodData() async {
-    try {
-      final latestMood = await _moodService.getLatestMood();
-      final history = await _moodService.getMoodHistory();
+  @override
+  void didUpdateWidget(covariant MoodScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.userId != widget.userId ||
+        !identical(oldWidget.moodService, widget.moodService)) {
+      _loadGeneration++;
+      setState(() {
+        isLoading = true;
+        isSaving = false;
+        loadError = false;
+        selectedMood = null;
+        affirmation = null;
+        moodHistory = [];
+      });
+      _moodService =
+          widget.moodService ?? MoodService(userId: widget.userId);
+      loadMoodData();
+    }
+  }
 
-      if (!mounted) return;
+  Future<void> loadMoodData() async {
+    final generation = ++_loadGeneration;
+    final userId = widget.userId ?? _moodService.activeUserId;
+
+    if (mounted) {
+      setState(() {
+        isLoading = true;
+        loadError = false;
+      });
+    }
+
+    try {
+      final results = await Future.wait([
+        _moodService.getLatestMood(),
+        _moodService.getMoodHistory(),
+      ]);
+      final latestMood = results[0] as String?;
+      final history = results[1] as List<Map<String, dynamic>>;
+
+      if (!mounted ||
+          generation != _loadGeneration ||
+          userId != (_moodService.activeUserId ?? userId)) {
+        return;
+      }
 
       setState(() {
         selectedMood = latestMood;
@@ -51,14 +96,20 @@ class _MoodScreenState extends State<MoodScreen> {
             latestMood == null ? null : moodMessages[latestMood];
         moodHistory = history;
         isLoading = false;
+        loadError = false;
       });
     } catch (error) {
       debugPrint('Mood data load failed (${error.runtimeType}).');
 
-      if (!mounted) return;
+      if (!mounted ||
+          generation != _loadGeneration ||
+          userId != (_moodService.activeUserId ?? userId)) {
+        return;
+      }
 
       setState(() {
         isLoading = false;
+        loadError = true;
       });
     }
   }
@@ -66,7 +117,8 @@ class _MoodScreenState extends State<MoodScreen> {
   Future<void> selectMood(String mood) async {
     if (isSaving) return;
 
-    final previousMood = selectedMood;
+    final generation = ++_loadGeneration;
+    final userId = widget.userId ?? _moodService.activeUserId;
     setState(() {
       selectedMood = mood;
       affirmation = moodMessages[mood];
@@ -78,11 +130,13 @@ class _MoodScreenState extends State<MoodScreen> {
     } catch (error) {
       debugPrint('Mood save failed (${error.runtimeType}).');
 
-      if (!mounted) return;
+      if (!mounted ||
+          generation != _loadGeneration ||
+          userId != (_moodService.activeUserId ?? userId)) {
+        return;
+      }
 
       setState(() {
-        selectedMood = previousMood;
-        affirmation = previousMood == null ? null : moodMessages[previousMood];
         isSaving = false;
       });
 
@@ -97,12 +151,20 @@ class _MoodScreenState extends State<MoodScreen> {
       return;
     }
 
-    if (!mounted) return;
+    if (!mounted ||
+        generation != _loadGeneration ||
+        userId != (_moodService.activeUserId ?? userId)) {
+      return;
+    }
 
     var historyRefreshed = true;
     try {
       final history = await _moodService.getMoodHistory();
-      if (!mounted) return;
+      if (!mounted ||
+          generation != _loadGeneration ||
+          userId != (_moodService.activeUserId ?? userId)) {
+        return;
+      }
       setState(() {
         moodHistory = history;
       });
@@ -139,7 +201,8 @@ class _MoodScreenState extends State<MoodScreen> {
   }
 
   String formatDate(String dateString) {
-    final date = DateTime.parse(dateString).toLocal();
+    final date = DateTime.tryParse(dateString)?.toLocal();
+    if (date == null) return 'Date unavailable';
 
     return '${date.day.toString().padLeft(2, '0')}/'
         '${date.month.toString().padLeft(2, '0')}/'
@@ -147,7 +210,8 @@ class _MoodScreenState extends State<MoodScreen> {
   }
 
   String formatTime(String dateString) {
-    final date = DateTime.parse(dateString).toLocal();
+    final date = DateTime.tryParse(dateString)?.toLocal();
+    if (date == null) return 'Time unavailable';
 
     final hour = date.hour == 0
         ? 12
@@ -343,6 +407,44 @@ class _MoodScreenState extends State<MoodScreen> {
           ? const Center(
               child: CircularProgressIndicator(),
             )
+          : loadError
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.cloud_off_outlined,
+                          size: 36,
+                          color: colors.error,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          "We couldn't load your mood data.",
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: colors.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Check your connection and try again.',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: loadMoodData,
+                          icon: const Icon(Icons.refresh_rounded),
+                          label: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
           : RefreshIndicator(
               onRefresh: loadMoodData,
               child: SingleChildScrollView(
@@ -481,8 +583,10 @@ class _MoodScreenState extends State<MoodScreen> {
                               await Navigator.push(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (_) =>
-                                      const MoodHistoryScreen(),
+                                  builder: (_) => MoodHistoryScreen(
+                                    userId: widget.userId,
+                                    moodService: _moodService,
+                                  ),
                                 ),
                               );
 

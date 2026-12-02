@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/journal_entry.dart';
 import '../services/journal_service.dart';
@@ -25,6 +26,7 @@ class _ReflectionScreenState extends State<ReflectionScreen> {
   int dayStreak = 0;
 
   bool isLoading = true;
+  int _loadGeneration = 0;
 
   @override
   void initState() {
@@ -33,6 +35,15 @@ class _ReflectionScreenState extends State<ReflectionScreen> {
   }
 
   Future<void> loadReflectionData() async {
+    final generation = ++_loadGeneration;
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+
+    if (mounted) {
+      setState(() {
+        isLoading = true;
+      });
+    }
+
     try {
       final journalData = await journalService.getEntries();
 
@@ -42,7 +53,11 @@ class _ReflectionScreenState extends State<ReflectionScreen> {
       final streak =
           await dashboardService.getDayStreak();
 
-      if (!mounted) return;
+      if (!mounted ||
+          generation != _loadGeneration ||
+          userId != Supabase.instance.client.auth.currentUser?.id) {
+        return;
+      }
 
       setState(() {
         entries = journalData
@@ -58,7 +73,11 @@ class _ReflectionScreenState extends State<ReflectionScreen> {
     } catch (error) {
       debugPrint('Reflection data load failed (${error.runtimeType}).');
 
-      if (!mounted) return;
+      if (!mounted ||
+          generation != _loadGeneration ||
+          userId != Supabase.instance.client.auth.currentUser?.id) {
+        return;
+      }
 
       setState(() {
         isLoading = false;

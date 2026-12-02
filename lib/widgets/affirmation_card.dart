@@ -11,25 +11,30 @@ class AffirmationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(30),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(28),
-        gradient: const LinearGradient(
-          colors: [
-            Color(0xFF8EC5FC),
-            Color(0xFFE0C3FC),
-          ],
+        gradient: LinearGradient(
+          colors: isDark
+              ? const [Color(0xFF35313D), Color(0xFF40364F)]
+              : const [Color(0xFFEDE7F6), Color(0xFFE8F3EF)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
+        ),
+        border: Border.all(
+          color: colors.primary.withValues(alpha: 0.18),
         ),
       ),
       child: Column(
         children: [
-          const Icon(
+          Icon(
             Icons.auto_awesome,
-            color: Colors.white,
+            color: colors.primary,
             size: 40,
           ),
 
@@ -38,8 +43,8 @@ class AffirmationCard extends StatelessWidget {
           Text(
             text,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: colors.onSurface,
               fontSize: 24,
               fontWeight: FontWeight.w600,
               height: 1.5,

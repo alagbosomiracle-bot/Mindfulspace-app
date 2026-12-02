@@ -16,6 +16,7 @@ import 'meditation_screen.dart';
 import 'affirmation_screen.dart';
 import 'reflection_screen.dart';
 import 'settings_screen.dart';
+import 'breathe_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final ThemeController themeController;
@@ -156,7 +157,11 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> openMood() async {
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const MoodScreen()),
+      MaterialPageRoute(
+        builder: (_) => MoodScreen(
+          userId: widget.userId,
+        ),
+      ),
     );
 
     await refreshAfterScreenReturn();
@@ -165,7 +170,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> openMeditation() async {
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const MeditationScreen()),
+      MaterialPageRoute(
+        builder: (_) => MeditationScreen(userId: widget.userId),
+      ),
     );
 
     await refreshAfterScreenReturn();
@@ -325,6 +332,19 @@ class _HomeScreenState extends State<HomeScreen> {
                       onTap: openMeditation,
                     ),
                     DashboardCard(
+                      icon: Icons.air_rounded,
+                      title: 'Guided breathing',
+                      subtitle: 'A gentle breathing rhythm',
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const BreatheScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    DashboardCard(
                       icon: Icons.history_rounded,
                       title: 'Reflection',
                       subtitle: 'Look at your journey',
@@ -346,7 +366,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         await Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => const AffirmationScreen(),
+                            builder: (_) =>
+                                AffirmationScreen(userId: widget.userId),
                           ),
                         );
                         await refreshAfterScreenReturn();

@@ -2,47 +2,93 @@ import 'package:flutter/material.dart';
 import '../services/mood_service.dart';
 
 class MoodHistoryScreen extends StatefulWidget {
-  const MoodHistoryScreen({super.key});
+  final String? userId;
+  final MoodService? moodService;
+
+  const MoodHistoryScreen({
+    super.key,
+    this.userId,
+    this.moodService,
+  });
 
   @override
   State<MoodHistoryScreen> createState() => _MoodHistoryScreenState();
 }
 
 class _MoodHistoryScreenState extends State<MoodHistoryScreen> {
-  final MoodService _moodService = MoodService();
+  late MoodService _moodService;
 
   List<Map<String, dynamic>> moodHistory = [];
   bool isLoading = true;
+  bool loadError = false;
+  int _loadGeneration = 0;
 
   @override
   void initState() {
     super.initState();
+    _moodService =
+        widget.moodService ?? MoodService(userId: widget.userId);
     loadMoodHistory();
   }
 
+  @override
+  void didUpdateWidget(covariant MoodHistoryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.userId != widget.userId ||
+        !identical(oldWidget.moodService, widget.moodService)) {
+      _loadGeneration++;
+      setState(() {
+        isLoading = true;
+        loadError = false;
+        moodHistory = [];
+      });
+      _moodService =
+          widget.moodService ?? MoodService(userId: widget.userId);
+      loadMoodHistory();
+    }
+  }
+
   Future<void> loadMoodHistory() async {
+    final generation = ++_loadGeneration;
+    final userId = widget.userId ?? _moodService.activeUserId;
+    setState(() {
+      isLoading = true;
+      loadError = false;
+    });
+
     try {
       final data = await _moodService.getMoodHistory();
 
-      if (!mounted) return;
+      if (!mounted ||
+          generation != _loadGeneration ||
+          userId != (_moodService.activeUserId ?? userId)) {
+        return;
+      }
 
       setState(() {
         moodHistory = data;
         isLoading = false;
+        loadError = false;
       });
     } catch (error) {
       debugPrint('Mood history load failed (${error.runtimeType}).');
 
-      if (!mounted) return;
+      if (!mounted ||
+          generation != _loadGeneration ||
+          userId != (_moodService.activeUserId ?? userId)) {
+        return;
+      }
 
       setState(() {
         isLoading = false;
+        loadError = true;
       });
     }
   }
 
   String formatDate(String dateString) {
-    final date = DateTime.parse(dateString).toLocal();
+    final date = DateTime.tryParse(dateString)?.toLocal();
+    if (date == null) return 'Date unavailable';
 
     return '${date.day.toString().padLeft(2, '0')}/'
         '${date.month.toString().padLeft(2, '0')}/'
@@ -50,7 +96,8 @@ class _MoodHistoryScreenState extends State<MoodHistoryScreen> {
   }
 
   String formatTime(String dateString) {
-    final date = DateTime.parse(dateString).toLocal();
+    final date = DateTime.tryParse(dateString)?.toLocal();
+    if (date == null) return 'Time unavailable';
 
     final hour = date.hour == 0
         ? 12
@@ -77,7 +124,7 @@ class _MoodHistoryScreenState extends State<MoodHistoryScreen> {
       case 'Tired':
         return '😴';
       case 'Loved':
-        return '❤️';
+        return '🥰';
       default:
         return '🌿';
     }
@@ -85,6 +132,9 @@ class _MoodHistoryScreenState extends State<MoodHistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Mood History'),
@@ -94,6 +144,44 @@ class _MoodHistoryScreenState extends State<MoodHistoryScreen> {
           ? const Center(
               child: CircularProgressIndicator(),
             )
+          : loadError
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.cloud_off_outlined,
+                          size: 36,
+                          color: colors.error,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          "We couldn't load your mood history.",
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: colors.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Check your connection and try again.',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: loadMoodHistory,
+                          icon: const Icon(Icons.refresh_rounded),
+                          label: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
           : moodHistory.isEmpty
               ? const Center(
                   child: Padding(
@@ -124,8 +212,14 @@ class _MoodHistoryScreenState extends State<MoodHistoryScreen> {
                       return Card(
                         margin: const EdgeInsets.only(bottom: 15),
                         elevation: 2,
+                        color: colors.surface,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(20),
+                          side: BorderSide(
+                            color: colors.outlineVariant.withValues(
+                              alpha: 0.45,
+                            ),
+                          ),
                         ),
                         child: Padding(
                           padding: const EdgeInsets.all(18),
@@ -135,7 +229,7 @@ class _MoodHistoryScreenState extends State<MoodHistoryScreen> {
                                 width: 58,
                                 height: 58,
                                 decoration: BoxDecoration(
-                                  color: Colors.deepPurple.shade50,
+                                    color: colors.primary.withValues(alpha: 0.12),
                                   borderRadius:
                                       BorderRadius.circular(17),
                                 ),
@@ -169,7 +263,7 @@ class _MoodHistoryScreenState extends State<MoodHistoryScreen> {
                                     Text(
                                       formatDate(createdAt),
                                       style: TextStyle(
-                                        color: Colors.grey.shade600,
+                                        color: colors.onSurfaceVariant,
                                         fontSize: 14,
                                       ),
                                     ),
@@ -180,7 +274,7 @@ class _MoodHistoryScreenState extends State<MoodHistoryScreen> {
                               Text(
                                 formatTime(createdAt),
                                 style: TextStyle(
-                                  color: Colors.grey.shade600,
+                                  color: colors.onSurfaceVariant,
                                   fontSize: 13,
                                 ),
                               ),

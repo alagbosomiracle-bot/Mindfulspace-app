@@ -2,7 +2,14 @@ import 'package:flutter/material.dart';
 import '../services/meditation_service.dart';
 
 class MeditationHistoryScreen extends StatefulWidget {
-  const MeditationHistoryScreen({super.key});
+  final String? userId;
+  final MeditationService? meditationService;
+
+  const MeditationHistoryScreen({
+    super.key,
+    this.userId,
+    this.meditationService,
+  });
 
   @override
   State<MeditationHistoryScreen> createState() =>
@@ -11,42 +18,86 @@ class MeditationHistoryScreen extends StatefulWidget {
 
 class _MeditationHistoryScreenState
     extends State<MeditationHistoryScreen> {
-  final MeditationService _meditationService =
-      MeditationService();
+  late MeditationService _meditationService;
 
   List<Map<String, dynamic>> meditationHistory = [];
   bool isLoading = true;
+  bool loadError = false;
+  int _loadGeneration = 0;
 
   @override
   void initState() {
     super.initState();
+    _meditationService =
+        widget.meditationService ??
+        MeditationService(userId: widget.userId);
     loadMeditationHistory();
   }
 
+  @override
+  void didUpdateWidget(covariant MeditationHistoryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.userId != widget.userId ||
+        !identical(
+          oldWidget.meditationService,
+          widget.meditationService,
+        )) {
+      _loadGeneration++;
+      setState(() {
+        isLoading = true;
+        loadError = false;
+        meditationHistory = [];
+      });
+      _meditationService =
+          widget.meditationService ??
+          MeditationService(userId: widget.userId);
+      loadMeditationHistory();
+    }
+  }
+
   Future<void> loadMeditationHistory() async {
+    final generation = ++_loadGeneration;
+    final userId = widget.userId ?? _meditationService.activeUserId;
+
+    setState(() {
+      isLoading = true;
+      loadError = false;
+    });
+
     try {
       final data =
           await _meditationService.getMeditationHistory();
 
-      if (!mounted) return;
+      if (!mounted ||
+          generation != _loadGeneration ||
+          userId != (_meditationService.activeUserId ?? userId)) {
+        return;
+      }
 
       setState(() {
         meditationHistory = data;
         isLoading = false;
+        loadError = false;
       });
     } catch (error) {
       debugPrint('Meditation history load failed (${error.runtimeType}).');
 
-      if (!mounted) return;
+      if (!mounted ||
+          generation != _loadGeneration ||
+          userId != (_meditationService.activeUserId ?? userId)) {
+        return;
+      }
 
       setState(() {
         isLoading = false;
+        loadError = true;
       });
     }
   }
 
   String formatDate(String dateString) {
-    final date = DateTime.parse(dateString).toLocal();
+    final date = DateTime.tryParse(dateString)?.toLocal();
+    if (date == null) return 'Date unavailable';
 
     return '${date.day.toString().padLeft(2, '0')}/'
         '${date.month.toString().padLeft(2, '0')}/'
@@ -54,7 +105,8 @@ class _MeditationHistoryScreenState
   }
 
   String formatTime(String dateString) {
-    final date = DateTime.parse(dateString).toLocal();
+    final date = DateTime.tryParse(dateString)?.toLocal();
+    if (date == null) return 'Time unavailable';
 
     final hour = date.hour == 0
         ? 12
@@ -70,6 +122,9 @@ class _MeditationHistoryScreenState
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Meditation History'),
@@ -79,6 +134,44 @@ class _MeditationHistoryScreenState
           ? const Center(
               child: CircularProgressIndicator(),
             )
+          : loadError
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.cloud_off_outlined,
+                          size: 36,
+                          color: colors.error,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          "We couldn't load your meditation history.",
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: colors.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Check your connection and try again.',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: loadMeditationHistory,
+                          icon: const Icon(Icons.refresh_rounded),
+                          label: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
           : RefreshIndicator(
               onRefresh: loadMeditationHistory,
               child: meditationHistory.isEmpty
@@ -117,9 +210,15 @@ class _MeditationHistoryScreenState
                           margin:
                               const EdgeInsets.only(bottom: 15),
                           elevation: 2,
+                          color: colors.surface,
                           shape: RoundedRectangleBorder(
                             borderRadius:
                                 BorderRadius.circular(20),
+                            side: BorderSide(
+                              color: colors.outlineVariant.withValues(
+                                alpha: 0.45,
+                              ),
+                            ),
                           ),
                           child: Padding(
                             padding: const EdgeInsets.all(18),
@@ -129,16 +228,16 @@ class _MeditationHistoryScreenState
                                   width: 58,
                                   height: 58,
                                   decoration: BoxDecoration(
-                                    color: Colors
-                                        .deepPurple
-                                        .shade50,
+                                    color: colors.primary.withValues(
+                                      alpha: 0.12,
+                                    ),
                                     borderRadius:
                                         BorderRadius.circular(18),
                                   ),
-                                  child: const Icon(
+                                  child: Icon(
                                     Icons.self_improvement,
-                                    color: Colors.deepPurple,
                                     size: 30,
+                                    color: colors.primary,
                                   ),
                                 ),
 
@@ -163,8 +262,7 @@ class _MeditationHistoryScreenState
                                       Text(
                                         formatDate(createdAt),
                                         style: TextStyle(
-                                          color:
-                                              Colors.grey.shade600,
+                                          color: colors.onSurfaceVariant,
                                         ),
                                       ),
                                     ],
@@ -174,7 +272,7 @@ class _MeditationHistoryScreenState
                                 Text(
                                   formatTime(createdAt),
                                   style: TextStyle(
-                                    color: Colors.grey.shade600,
+                                    color: colors.onSurfaceVariant,
                                     fontSize: 13,
                                   ),
                                 ),

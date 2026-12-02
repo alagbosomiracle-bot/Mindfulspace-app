@@ -1,30 +1,58 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-class MeditationService {
-  final supabase = Supabase.instance.client;
+abstract interface class MeditationService {
+  factory MeditationService({SupabaseClient? client, String? userId}) =
+      SupabaseMeditationService;
 
+  String? get activeUserId;
+  Future<void> saveSession(int minutes);
+  Future<int> getTotalMinutes();
+  Future<List<Map<String, dynamic>>> getMeditationHistory();
+}
+
+class SupabaseMeditationService implements MeditationService {
+  final SupabaseClient _client;
+  final String? userId;
+
+  SupabaseMeditationService({SupabaseClient? client, this.userId})
+    : _client = client ?? Supabase.instance.client;
+
+  String? get _ownedUserId => userId ?? _client.auth.currentUser?.id;
+
+  @override
+  String? get activeUserId => _client.auth.currentUser?.id;
+
+  @override
   Future<void> saveSession(int minutes) async {
-    final user = supabase.auth.currentUser;
+    final ownedUserId = _ownedUserId;
+    final startingUserId = activeUserId;
 
-    if (user == null) throw AuthSessionMissingException();
+    if (ownedUserId == null || startingUserId != ownedUserId) {
+      throw AuthSessionMissingException();
+    }
 
-    await supabase.from('meditation_sessions').insert({
-      'user_id': user.id,
+    await _client.from('meditation_sessions').insert({
+      'user_id': ownedUserId,
       'minutes': minutes,
       'duration': minutes,
-      'created_at': DateTime.now().toIso8601String(),
+      'created_at': DateTime.now().toUtc().toIso8601String(),
     });
+
+    if (startingUserId != activeUserId) {
+      throw StateError('Authentication changed while saving.');
+    }
   }
 
+  @override
   Future<int> getTotalMinutes() async {
-    final user = supabase.auth.currentUser;
+    final ownedUserId = _ownedUserId;
 
-    if (user == null) return 0;
+    if (ownedUserId == null || activeUserId != ownedUserId) return 0;
 
-    final data = await supabase
+    final data = await _client
         .from('meditation_sessions')
         .select('minutes')
-        .eq('user_id', user.id);
+        .eq('user_id', ownedUserId);
 
     int total = 0;
 
@@ -35,17 +63,28 @@ class MeditationService {
     return total;
   }
 
+  @override
   Future<List<Map<String, dynamic>>> getMeditationHistory() async {
-    final user = supabase.auth.currentUser;
+    final ownedUserId = _ownedUserId;
 
-    if (user == null) return [];
+    if (ownedUserId == null || activeUserId != ownedUserId) return [];
 
-    final data = await supabase
+    final data = await _client
         .from('meditation_sessions')
         .select('minutes, created_at')
-        .eq('user_id', user.id)
+        .eq('user_id', ownedUserId)
         .order('created_at', ascending: false);
 
-    return List<Map<String, dynamic>>.from(data);
+    final history = List<Map<String, dynamic>>.from(data);
+    history.sort((a, b) {
+      final aDate = DateTime.tryParse(a['created_at']?.toString() ?? '');
+      final bDate = DateTime.tryParse(b['created_at']?.toString() ?? '');
+      if (aDate == null && bDate == null) return 0;
+      if (aDate == null) return 1;
+      if (bDate == null) return -1;
+      return bDate.compareTo(aDate);
+    });
+
+    return history;
   }
 }
