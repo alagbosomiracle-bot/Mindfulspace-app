@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../constants/app_sizes.dart';
 import '../services/auth_service.dart';
 
 class PasswordRecoveryScreen extends StatefulWidget {
@@ -47,7 +48,9 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
     } on AuthException catch (error) {
       if (!mounted) return;
       setState(() {
-        _errorMessage = _isRecoverySessionError(error)
+        _errorMessage = error.code == 'weak_password'
+            ? 'Choose a stronger password and try again.'
+            : _isRecoverySessionError(error)
             ? 'This recovery link is invalid, expired or has already been used. Request a new link to continue.'
             : "We couldn't update your password. Check your connection and try again.";
       });
@@ -111,96 +114,101 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Icon(
-                        Icons.lock_reset_rounded,
-                        color: colors.primary,
-                        size: 48,
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Create a new password',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Choose at least 8 characters for your account.',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodyMedium,
-                      ),
-                      const SizedBox(height: 24),
-                      TextFormField(
-                        controller: _passwordController,
-                        enabled: !_isUpdating,
-                        obscureText: _obscurePassword,
-                        autofillHints: const [AutofillHints.newPassword],
-                        validator: _validatePassword,
-                        decoration: InputDecoration(
-                          labelText: 'New password',
-                          prefixIcon: const Icon(Icons.lock_outline),
-                          suffixIcon: IconButton(
-                            tooltip: _obscurePassword
-                                ? 'Show password'
-                                : 'Hide password',
-                            onPressed: _isUpdating
-                                ? null
-                                : () {
-                                    setState(() {
-                                      _obscurePassword = !_obscurePassword;
-                                    });
-                                  },
-                            icon: Icon(
-                              _obscurePassword
-                                  ? Icons.visibility_off
-                                  : Icons.visibility,
+            padding: const EdgeInsets.all(AppSizes.screenPadding),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSizes.screenPadding),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Icon(
+                          Icons.lock_reset_rounded,
+                          color: colors.primary,
+                          size: 48,
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Create a new password',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.titleLarge,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Choose at least 8 characters for your account.',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                        TextFormField(
+                          controller: _passwordController,
+                          enabled: !_isUpdating,
+                          obscureText: _obscurePassword,
+                          autofillHints: const [AutofillHints.newPassword],
+                          validator: _validatePassword,
+                          decoration: InputDecoration(
+                            labelText: 'New password',
+                            prefixIcon: const Icon(Icons.lock_outline),
+                            suffixIcon: IconButton(
+                              tooltip: _obscurePassword
+                                  ? 'Show password'
+                                  : 'Hide password',
+                              onPressed: _isUpdating
+                                  ? null
+                                  : () {
+                                      setState(() {
+                                        _obscurePassword = !_obscurePassword;
+                                      });
+                                    },
+                              icon: Icon(
+                                _obscurePassword
+                                    ? Icons.visibility_off
+                                    : Icons.visibility,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        controller: _confirmationController,
-                        enabled: !_isUpdating,
-                        obscureText: _obscurePassword,
-                        textInputAction: TextInputAction.done,
-                        validator: _validateConfirmation,
-                        decoration: const InputDecoration(
-                          labelText: 'Confirm new password',
-                          prefixIcon: Icon(Icons.lock_outline),
-                        ),
-                      ),
-                      if (_errorMessage != null) ...[
                         const SizedBox(height: 16),
-                        Text(
-                          _errorMessage!,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: colors.error),
+                        TextFormField(
+                          controller: _confirmationController,
+                          enabled: !_isUpdating,
+                          obscureText: _obscurePassword,
+                          textInputAction: TextInputAction.done,
+                          validator: _validateConfirmation,
+                          decoration: const InputDecoration(
+                            labelText: 'Confirm new password',
+                            prefixIcon: Icon(Icons.lock_outline),
+                          ),
+                        ),
+                        if (_errorMessage != null) ...[
+                          const SizedBox(height: 16),
+                          Text(
+                            _errorMessage!,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: colors.error),
+                          ),
+                        ],
+                        const SizedBox(height: 22),
+                        ElevatedButton(
+                          onPressed: _isUpdating ? null : _updatePassword,
+                          child: _isUpdating
+                              ? SizedBox(
+                                  height: 22,
+                                  width: 22,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: colors.onPrimaryContainer,
+                                  ),
+                                )
+                              : const Text('Update password'),
                         ),
                       ],
-                      const SizedBox(height: 22),
-                      ElevatedButton(
-                        onPressed: _isUpdating ? null : _updatePassword,
-                        child: _isUpdating
-                            ? const SizedBox(
-                                height: 22,
-                                width: 22,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Text('Update password'),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),

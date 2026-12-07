@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mindfulspace_app/screens/password_recovery_screen.dart';
 import 'package:mindfulspace_app/services/auth_service.dart';
+import 'package:mindfulspace_app/theme/app_theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
@@ -78,6 +79,39 @@ void main() {
     );
     expect(find.textContaining('private auth URL'), findsNothing);
   });
+
+  testWidgets(
+    'recovery form stays scrollable on a small screen with a keyboard',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 220);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: const TextScaler.linear(2)),
+            child: child!,
+          ),
+          home: PasswordRecoveryScreen(
+            authService: _FakeAuthService(),
+            onPasswordUpdated: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Update password'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
 
 Widget _app(_FakeAuthService service, {VoidCallback? onPasswordUpdated}) {
@@ -105,6 +139,12 @@ class _FakeAuthService implements AuthService {
 
   @override
   Future<String?> getCurrentUserName() async => null;
+
+  @override
+  Future<AuthProfile?> getProfile() async => null;
+
+  @override
+  Future<String> updateProfileName(String name) async => name;
 
   @override
   Future<void> signIn({

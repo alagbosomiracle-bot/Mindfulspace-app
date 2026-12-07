@@ -6,8 +6,11 @@ import 'package:mindfulspace_app/controllers/theme_controller.dart';
 import 'package:mindfulspace_app/screens/auth_screen.dart';
 import 'package:mindfulspace_app/screens/settings_screen.dart';
 import 'package:mindfulspace_app/services/auth_service.dart';
+import 'package:mindfulspace_app/services/notification_service.dart';
+import 'package:mindfulspace_app/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:timezone/timezone.dart' as tz;
 
 void main() {
   testWidgets('invalid input does not start a sign-in request', (tester) async {
@@ -108,6 +111,70 @@ void main() {
     },
   );
 
+  testWidgets(
+    'authentication remains usable with enlarged text, keyboard insets and both themes',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 220);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+
+      for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
+        await tester.pumpWidget(
+          _authApp(_FakeAuthService(), theme: theme, textScale: 2),
+        );
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('LOGIN'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(Card), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
+
+  testWidgets(
+    'Settings appearance choices render in light and dark at narrow and enlarged text',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
+        final themeController = ThemeController();
+        await themeController.loadTheme();
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: const TextScaler.linear(2)),
+              child: child!,
+            ),
+            home: SettingsScreen(
+              themeController: themeController,
+              authService: _FakeAuthService(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.scrollUntilVisible(find.text('Light'), 300);
+        await tester.pumpAndSettle();
+        expect(find.text('Light'), findsOneWidget);
+        expect(find.text('Dark'), findsOneWidget);
+        expect(find.text('System'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        themeController.dispose();
+      }
+    },
+  );
+
   testWidgets('sign-out requires confirmation and can be cancelled', (
     tester,
   ) async {
@@ -121,6 +188,10 @@ void main() {
         home: SettingsScreen(
           themeController: themeController,
           authService: service,
+          notificationService: DailyReminderService(
+            notificationGateway: _FakeNotificationGateway(),
+            timezoneGateway: _FakeTimezoneGateway(),
+          ),
         ),
       ),
     );
@@ -147,8 +218,17 @@ void main() {
   });
 }
 
-Widget _authApp(AuthService service) {
-  return MaterialApp(home: AuthScreen(authService: service));
+Widget _authApp(AuthService service, {ThemeData? theme, double textScale = 1}) {
+  return MaterialApp(
+    theme: theme,
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(
+        context,
+      ).copyWith(textScaler: TextScaler.linear(textScale)),
+      child: child!,
+    ),
+    home: AuthScreen(authService: service),
+  );
 }
 
 class _FakeAuthService implements AuthService {
@@ -191,6 +271,16 @@ class _FakeAuthService implements AuthService {
   Future<String?> getCurrentUserName() async => 'Taylor';
 
   @override
+  Future<AuthProfile?> getProfile() async => const AuthProfile(
+    id: 'test-user',
+    name: 'Taylor',
+    email: 'person@example.com',
+  );
+
+  @override
+  Future<String> updateProfileName(String name) async => name;
+
+  @override
   Future<void> signIn({required String email, required String password}) {
     signInCalls++;
     return _signIn?.call(email: email, password: password) ??
@@ -220,4 +310,38 @@ class _FakeAuthService implements AuthService {
   Future<void> signOut() async {
     signOutCalls++;
   }
+}
+
+class _FakeNotificationGateway implements ReminderNotificationGateway {
+  @override
+  Future<void> initialize() async {}
+
+  @override
+  Future<bool> areNotificationsEnabled() async => true;
+
+  @override
+  Future<bool> requestPermission() async => true;
+
+  @override
+  Future<bool> scheduleDaily({
+    required int id,
+    required tz.TZDateTime scheduledDate,
+  }) async => true;
+
+  @override
+  Future<bool> cancel(int id) async => true;
+
+  @override
+  Future<bool> cancelAll() async => true;
+
+  @override
+  Future<bool> hasPending(int id) async => false;
+}
+
+class _FakeTimezoneGateway implements ReminderTimezoneGateway {
+  @override
+  Future<String> getTimezoneIdentifier() async => 'UTC';
+
+  @override
+  tz.Location resolveLocation(String identifier) => tz.getLocation(identifier);
 }

@@ -2,44 +2,64 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/garden_stage.dart';
 
-class GardenService {
-  final SupabaseClient supabase = Supabase.instance.client;
+abstract interface class GardenService {
+  factory GardenService({required String userId, SupabaseClient? client}) =
+      SupabaseGardenService;
 
-  Future<int> getJournalCount() async {
-    final user = supabase.auth.currentUser;
+  String get ownerUserId;
+  String? get activeUserId;
+  Stream<String?> get authUserChanges;
+  Future<int> getJournalCount();
+  Future<GardenStage> getGardenStage();
+}
 
-    if (user == null) {
-      return 0;
+class SupabaseGardenService implements GardenService {
+  SupabaseGardenService({required String userId, SupabaseClient? client})
+    : ownerUserId = userId,
+      _client = client ?? Supabase.instance.client {
+    if (userId.isEmpty) {
+      throw ArgumentError.value(userId, 'userId');
     }
+  }
 
-    final data = await supabase
+  final SupabaseClient _client;
+
+  @override
+  final String ownerUserId;
+
+  @override
+  String? get activeUserId => _client.auth.currentUser?.id;
+
+  @override
+  Stream<String?> get authUserChanges =>
+      _client.auth.onAuthStateChange.map((state) => state.session?.user.id);
+
+  void _requireActiveOwner() {
+    if (activeUserId != ownerUserId) {
+      throw const GardenAccountChangedException();
+    }
+  }
+
+  @override
+  Future<int> getJournalCount() async {
+    _requireActiveOwner();
+
+    final data = await _client
         .from('journal_entries')
         .select('id')
-        .eq('user_id', user.id);
+        .eq('user_id', ownerUserId);
 
+    _requireActiveOwner();
     return data.length;
   }
 
+  @override
   Future<GardenStage> getGardenStage() async {
     final journals = await getJournalCount();
-
-    if (journals == 0) {
-      return GardenStage.seed;
-    }
-
-    if (journals < 7) {
-      return GardenStage.sprout;
-    }
-
-    if (journals < 15) {
-      return GardenStage.sapling;
-    }
-
-    if (journals < 25) {
-      return GardenStage.tree;
-    }
-
-    return GardenStage.blossom;
+    return calculateGardenStage(journals);
   }
 }
 
+class GardenAccountChangedException implements Exception {
+  const GardenAccountChangedException();
+}

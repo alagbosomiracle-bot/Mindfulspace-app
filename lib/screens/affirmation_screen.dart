@@ -29,8 +29,7 @@ class _AffirmationScreenState extends State<AffirmationScreen> {
     super.initState();
     _ownsController = widget.controller == null;
     controller =
-        widget.controller ??
-        AffirmationController(userId: widget.userId);
+        widget.controller ?? AffirmationController(userId: widget.userId);
   }
 
   @override
@@ -46,12 +45,12 @@ class _AffirmationScreenState extends State<AffirmationScreen> {
 
     final message = changed
         ? removing
-            ? 'Removed from favorites.'
-            : 'Added to favorites.'
+              ? 'Removed from favorites.'
+              : 'Added to favorites.'
         : controller.errorMessage ?? 'Unable to update favorites.';
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _removeFavorite(String affirmation) async {
@@ -116,43 +115,66 @@ class _AffirmationScreenState extends State<AffirmationScreen> {
                   const SizedBox(height: 24),
                   AffirmationCard(text: controller.currentAffirmation),
                   const SizedBox(height: 24),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: controller.isLoading ||
-                                  controller.isUpdatingFavorite
-                              ? null
-                              : _toggleCurrentFavorite,
-                          icon: Icon(
-                            controller.isFavorite
-                                ? Icons.favorite
-                                : Icons.favorite_border,
-                          ),
-                          label: Text(
-                            controller.isFavorite ? 'Favorited' : 'Favorite',
-                          ),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final stackButtons =
+                          constraints.maxWidth < 350 ||
+                          MediaQuery.textScalerOf(context).scale(1) > 1.1;
+                      final favoriteButton = ElevatedButton.icon(
+                        onPressed:
+                            controller.isLoading ||
+                                controller.isUpdatingFavorite
+                            ? null
+                            : _toggleCurrentFavorite,
+                        icon: Icon(
+                          controller.isFavorite
+                              ? Icons.favorite
+                              : Icons.favorite_border,
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: _shareCurrentAffirmation,
-                          icon: const Icon(Icons.share_rounded),
-                          label: const Text('Share'),
+                        label: Text(
+                          controller.isFavorite ? 'Favorited' : 'Favorite',
                         ),
-                      ),
-                    ],
+                      );
+                      final shareButton = OutlinedButton.icon(
+                        onPressed: _shareCurrentAffirmation,
+                        icon: const Icon(Icons.share_rounded),
+                        label: const Text('Share'),
+                      );
+
+                      if (stackButtons) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            favoriteButton,
+                            const SizedBox(height: 12),
+                            shareButton,
+                          ],
+                        );
+                      }
+
+                      return Row(
+                        children: [
+                          Expanded(child: favoriteButton),
+                          const SizedBox(width: 12),
+                          Expanded(child: shareButton),
+                        ],
+                      );
+                    },
                   ),
                   const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 56,
-                    child: FilledButton.icon(
-                      onPressed: controller.nextAffirmation,
-                      icon: const Icon(Icons.refresh_rounded),
-                      label: const Text('New Affirmation'),
+                  FilledButton.icon(
+                    onPressed: controller.nextAffirmation,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: colors.primaryContainer,
+                      foregroundColor: colors.onPrimaryContainer,
+                      minimumSize: const Size(double.infinity, 54),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 14,
+                      ),
                     ),
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: const Text('New Affirmation'),
                   ),
                   const SizedBox(height: 22),
                   Text(
@@ -169,10 +191,7 @@ class _AffirmationScreenState extends State<AffirmationScreen> {
                       child: Center(child: CircularProgressIndicator()),
                     )
                   else if (controller.hasLoadError)
-                    SizedBox(
-                      height: 150,
-                      child: _buildLoadError(context),
-                    )
+                    SizedBox(height: 150, child: _buildLoadError(context))
                   else if (controller.favorites.isEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 28),

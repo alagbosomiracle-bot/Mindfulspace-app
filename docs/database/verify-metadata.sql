@@ -1,13 +1,16 @@
 -- Read-only Supabase/PostgreSQL metadata checks.
 -- These queries inspect catalog metadata only; they do not read application rows.
 
+BEGIN TRANSACTION READ ONLY;
+
 WITH expected(table_name) AS (
   VALUES
     ('profiles'),
     ('journal_entries'),
     ('moods'),
     ('meditation_sessions'),
-    ('affirmation_favorites')
+    ('affirmation_favorites'),
+    ('gratitude_entries')
 )
 SELECT
   expected.table_name,
@@ -33,7 +36,8 @@ WHERE table_schema = 'public'
     'journal_entries',
     'moods',
     'meditation_sessions',
-    'affirmation_favorites'
+    'affirmation_favorites',
+    'gratitude_entries'
   )
 ORDER BY table_name, ordinal_position;
 
@@ -53,7 +57,8 @@ WHERE schemaname = 'public'
     'journal_entries',
     'moods',
     'meditation_sessions',
-    'affirmation_favorites'
+    'affirmation_favorites',
+    'gratitude_entries'
   )
 ORDER BY tablename, policyname;
 
@@ -69,7 +74,8 @@ WHERE table_schema = 'public'
     'journal_entries',
     'moods',
     'meditation_sessions',
-    'affirmation_favorites'
+    'affirmation_favorites',
+    'gratitude_entries'
   )
   AND grantee IN ('PUBLIC', 'anon', 'authenticated', 'service_role')
 ORDER BY table_name, grantee, privilege_type;
@@ -80,7 +86,8 @@ WITH expected(table_name) AS (
     ('journal_entries'),
     ('moods'),
     ('meditation_sessions'),
-    ('affirmation_favorites')
+    ('affirmation_favorites'),
+    ('gratitude_entries')
 ),
 client_roles(role_name) AS (
   VALUES
@@ -93,7 +100,9 @@ privileges(privilege_name) AS (
     ('INSERT'),
     ('UPDATE'),
     ('DELETE'),
-    ('TRUNCATE')
+    ('TRUNCATE'),
+    ('REFERENCES'),
+    ('TRIGGER')
 )
 SELECT
   client_roles.role_name,
@@ -116,6 +125,8 @@ SELECT
   constraint_table.relname AS table_name,
   constraint_record.conname AS constraint_name,
   constraint_record.contype AS constraint_type,
+  constraint_record.convalidated AS validated,
+  constraint_record.confdeltype AS delete_action_code,
   referenced_table_ns.nspname AS referenced_schema,
   referenced_table.relname AS referenced_table,
   pg_get_constraintdef(constraint_record.oid, true) AS definition
@@ -134,7 +145,8 @@ WHERE constraint_table_ns.nspname = 'public'
     'journal_entries',
     'moods',
     'meditation_sessions',
-    'affirmation_favorites'
+    'affirmation_favorites',
+    'gratitude_entries'
   )
 ORDER BY constraint_table.relname, constraint_record.conname;
 
@@ -150,7 +162,8 @@ WHERE schemaname = 'public'
     'journal_entries',
     'moods',
     'meditation_sessions',
-    'affirmation_favorites'
+    'affirmation_favorites',
+    'gratitude_entries'
   )
 ORDER BY tablename, indexname;
 
@@ -167,7 +180,8 @@ WHERE publication_tables.schemaname = 'public'
     'journal_entries',
     'moods',
     'meditation_sessions',
-    'affirmation_favorites'
+    'affirmation_favorites',
+    'gratitude_entries'
   )
 ORDER BY publication.pubname, publication_tables.tablename;
 
@@ -177,3 +191,45 @@ SELECT
 FROM information_schema.tables
 WHERE table_schema = 'supabase_migrations'
   AND table_name = 'schema_migrations';
+
+
+-- Owner column definitions, owner FK target and action, including missing columns.
+WITH expected(table_name, owner_column) AS (
+  VALUES ('profiles', 'id'), ('journal_entries', 'user_id'), ('moods', 'user_id'),
+    ('meditation_sessions', 'user_id'), ('affirmation_favorites', 'user_id'),
+    ('gratitude_entries', 'user_id')
+)
+SELECT e.table_name, e.owner_column, a.attnotnull AS column_not_null,
+  format_type(a.atttypid, a.atttypmod) AS owner_type,
+  pg_get_constraintdef(c.oid) AS owner_foreign_key,
+  c.convalidated AS validated, c.confdeltype = 'c' AS cascades
+FROM expected e
+LEFT JOIN pg_class t ON t.oid = to_regclass(format('public.%I', e.table_name))
+LEFT JOIN pg_attribute a ON a.attrelid = t.oid AND a.attname = e.owner_column
+  AND a.attnum > 0 AND NOT a.attisdropped
+LEFT JOIN pg_constraint c ON c.conrelid = t.oid AND c.contype = 'f'
+  AND c.conkey = ARRAY[a.attnum]
+ORDER BY e.table_name;
+
+-- Also verify the owner/request-ID constraint and its backing unique index.
+SELECT t.relname AS table_name, i.indisunique, i.indisvalid, i.indisready,
+  pg_get_indexdef(i.indexrelid) AS definition
+FROM pg_index i
+JOIN pg_class t ON t.oid = i.indrelid
+WHERE t.oid IN (to_regclass('public.gratitude_entries'), to_regclass('public.journal_entries'))
+  AND i.indisunique
+ORDER BY t.relname, definition;
+
+-- Column grants can expose data even when table-level privileges are absent.
+SELECT a.table_name, a.column_name, r.role_name, p.privilege_name,
+  has_column_privilege(r.role_name::name, format('public.%I', a.table_name),
+    a.column_name::name, p.privilege_name) AS effective_privilege
+FROM information_schema.columns a
+CROSS JOIN (VALUES ('anon'), ('authenticated')) r(role_name)
+CROSS JOIN (VALUES ('SELECT'), ('INSERT'), ('UPDATE'), ('REFERENCES')) p(privilege_name)
+WHERE a.table_schema = 'public'
+  AND a.table_name IN ('profiles', 'journal_entries', 'moods',
+    'meditation_sessions', 'affirmation_favorites', 'gratitude_entries')
+ORDER BY a.table_name, a.ordinal_position, r.role_name, p.privilege_name;
+
+ROLLBACK;

@@ -1,3 +1,4 @@
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 
@@ -7,10 +8,14 @@ import '../theme/design_tokens.dart';
 
 class GrowthGardenCard extends StatefulWidget {
   final int refreshTrigger;
+  final String userId;
+  final GardenService? gardenService;
 
   const GrowthGardenCard({
     super.key,
     this.refreshTrigger = 0,
+    required this.userId,
+    this.gardenService,
   });
 
   @override
@@ -18,11 +23,16 @@ class GrowthGardenCard extends StatefulWidget {
 }
 
 class _GrowthGardenCardState extends State<GrowthGardenCard> {
-  final GardenService gardenService = GardenService();
+  late GardenService gardenService;
+  StreamSubscription<String?>? _authSubscription;
 
   GardenStage stage = GardenStage.seed;
   int journals = 0;
   bool loading = true;
+  bool loadError = false;
+  bool accountChanged = false;
+  int _loadGeneration = 0;
+  int _accountGeneration = 0;
 
   static const Color _sage = Color(0xFFEAF1E7);
   static const Color _deepGreen = Color(0xFF466B55);
@@ -31,7 +41,9 @@ class _GrowthGardenCardState extends State<GrowthGardenCard> {
   @override
   void initState() {
     super.initState();
-
+    gardenService =
+        widget.gardenService ?? GardenService(userId: widget.userId);
+    _listenForAccountChanges();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       loadGarden();
     });
@@ -41,32 +53,121 @@ class _GrowthGardenCardState extends State<GrowthGardenCard> {
   void didUpdateWidget(covariant GrowthGardenCard oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    if (oldWidget.refreshTrigger != widget.refreshTrigger) {
+    if (oldWidget.userId != widget.userId ||
+        !identical(oldWidget.gardenService, widget.gardenService)) {
+      _authSubscription?.cancel();
+      _accountGeneration++;
+      _loadGeneration++;
+      gardenService =
+          widget.gardenService ?? GardenService(userId: widget.userId);
+      setState(() {
+        stage = GardenStage.seed;
+        journals = 0;
+        loading = true;
+        loadError = false;
+        accountChanged = false;
+      });
+      _listenForAccountChanges();
+      loadGarden();
+    } else if (oldWidget.refreshTrigger != widget.refreshTrigger) {
       loadGarden();
     }
   }
 
+  void _listenForAccountChanges() {
+    final service = gardenService;
+    final ownerUserId = widget.userId;
+    _authSubscription = service.authUserChanges.listen(
+      (activeUserId) {
+        if (!mounted ||
+            !identical(service, gardenService) ||
+            ownerUserId != widget.userId) {
+          return;
+        }
+        if (activeUserId != ownerUserId) {
+          _clearForAccountChange();
+        }
+      },
+      onError: (Object _) {
+        if (mounted &&
+            identical(service, gardenService) &&
+            ownerUserId == widget.userId) {
+          _clearForAccountChange();
+        }
+      },
+    );
+  }
+
+  void _clearForAccountChange() {
+    if (!mounted || accountChanged) return;
+    _accountGeneration++;
+    _loadGeneration++;
+    setState(() {
+      stage = GardenStage.seed;
+      journals = 0;
+      loading = false;
+      loadError = false;
+      accountChanged = true;
+    });
+  }
+
   Future<void> loadGarden() async {
+    if (accountChanged ||
+        gardenService.ownerUserId != widget.userId ||
+        gardenService.activeUserId != widget.userId) {
+      _clearForAccountChange();
+      return;
+    }
+
+    final generation = ++_loadGeneration;
+    final accountGeneration = _accountGeneration;
+    setState(() {
+      loading = true;
+      loadError = false;
+    });
+
     try {
       final journalCount = await gardenService.getJournalCount();
-      final gardenStage = await gardenService.getGardenStage();
-
-      if (!mounted) return;
-
+      if (!mounted ||
+          generation != _loadGeneration ||
+          accountGeneration != _accountGeneration ||
+          gardenService.ownerUserId != widget.userId ||
+          gardenService.activeUserId != widget.userId) {
+        return;
+      }
       setState(() {
         journals = journalCount;
-        stage = gardenStage;
+        stage = calculateGardenStage(journalCount);
         loading = false;
+        loadError = false;
       });
+    } on GardenAccountChangedException {
+      _clearForAccountChange();
     } catch (error) {
       debugPrint('Growth garden load failed (${error.runtimeType}).');
-
-      if (!mounted) return;
-
+      if (!mounted ||
+          generation != _loadGeneration ||
+          accountGeneration != _accountGeneration) {
+        return;
+      }
+      if (gardenService.ownerUserId != widget.userId ||
+          gardenService.activeUserId != widget.userId) {
+        _clearForAccountChange();
+        return;
+      }
       setState(() {
         loading = false;
+        loadError = true;
       });
     }
+  }
+
+  @override
+  void dispose() {
+    _accountGeneration++;
+    _loadGeneration++;
+    _authSubscription?.cancel();
+    super.dispose();
   }
 
   String stageEmoji() {
@@ -102,15 +203,15 @@ class _GrowthGardenCardState extends State<GrowthGardenCard> {
   String stageMessage() {
     switch (stage) {
       case GardenStage.seed:
-        return 'Every healing journey begins with one small step.';
+        return 'A small beginning is worth noticing.';
       case GardenStage.sprout:
-        return "You're showing up for yourself. Keep growing.";
+        return 'One journal entry at a time, this garden reflects your moments.';
       case GardenStage.sapling:
-        return 'Your consistency is becoming something beautiful.';
+        return 'Your journal entries are taking shape here.';
       case GardenStage.tree:
-        return 'Your emotional resilience is getting stronger every day.';
+        return 'This stage reflects the journal entries saved in your account.';
       case GardenStage.blossom:
-        return "Look how far you've come. Your garden is flourishing.";
+        return 'Your garden is blooming with journal moments.';
     }
   }
 
@@ -149,16 +250,15 @@ class _GrowthGardenCardState extends State<GrowthGardenCard> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final gardenBackground =
-        isDark ? const Color(0xFF28352D) : _sage;
-    final gardenAccent =
-        isDark ? const Color(0xFFB4D0B8) : _deepGreen;
-    final gardenPrimaryText =
-        isDark ? const Color(0xFFF0F4EF) : const Color(0xFF263B2D);
-    final gardenSecondaryText =
-        isDark ? const Color(0xFFC2CEC3) : const Color(0xFF5E6F61);
-    final gardenPanel =
-        isDark ? const Color(0xFF344238) : Colors.white;
+    final gardenBackground = isDark ? const Color(0xFF28352D) : _sage;
+    final gardenAccent = isDark ? const Color(0xFFB4D0B8) : _deepGreen;
+    final gardenPrimaryText = isDark
+        ? const Color(0xFFF0F4EF)
+        : const Color(0xFF263B2D);
+    final gardenSecondaryText = isDark
+        ? const Color(0xFFC2CEC3)
+        : const Color(0xFF5E6F61);
+    final gardenPanel = isDark ? const Color(0xFF344238) : Colors.white;
 
     return Container(
       width: double.infinity,
@@ -166,9 +266,7 @@ class _GrowthGardenCardState extends State<GrowthGardenCard> {
       decoration: BoxDecoration(
         color: gardenBackground,
         borderRadius: Corner.cardRadius,
-        border: Border.all(
-          color: gardenAccent.withValues(alpha: 0.12),
-        ),
+        border: Border.all(color: gardenAccent.withValues(alpha: 0.12)),
         boxShadow: [
           BoxShadow(
             color: gardenAccent.withValues(alpha: 0.06),
@@ -177,13 +275,51 @@ class _GrowthGardenCardState extends State<GrowthGardenCard> {
           ),
         ],
       ),
-      child: loading
+      child: accountChanged
           ? SizedBox(
               height: 190,
               child: Center(
-                child: CircularProgressIndicator(
-                  color: gardenAccent,
+                child: Text(
+                  'Sign in again to view this account’s growth garden.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: gardenSecondaryText),
                 ),
+              ),
+            )
+          : loading
+          ? SizedBox(
+              height: 190,
+              child: Center(
+                child: Semantics(
+                  label: 'Loading growth garden',
+                  child: CircularProgressIndicator(color: gardenAccent),
+                ),
+              ),
+            )
+          : loadError
+          ? SizedBox(
+              height: 190,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    'Your growth garden could not be loaded.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: gardenPrimaryText,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'No progress is shown until it can be confirmed.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: gardenSecondaryText,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextButton(onPressed: loadGarden, child: const Text('Retry')),
+                ],
               ),
             )
           : Column(
@@ -327,8 +463,9 @@ class _GrowthGardenCardState extends State<GrowthGardenCard> {
                           backgroundColor: isDark
                               ? const Color(0xFF46544A)
                               : _lavender,
-                          valueColor:
-                              AlwaysStoppedAnimation<Color>(gardenAccent),
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            gardenAccent,
+                          ),
                         ),
                       ),
 

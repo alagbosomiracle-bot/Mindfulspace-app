@@ -8,6 +8,29 @@ import 'package:mindfulspace_app/screens/mood_screen.dart';
 import 'package:mindfulspace_app/services/mood_service.dart';
 
 void main() {
+  testWidgets('mood tiles remain readable at 200 percent text scaling', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(
+          size: Size(360, 800),
+          textScaler: TextScaler.linear(2),
+        ),
+        child: _app(MoodScreen(moodService: _FakeMoodService())),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Happy'), findsOneWidget);
+    expect(find.text('Anxious'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('failed mood save preserves selection and allows retry', (
     tester,
   ) async {
@@ -34,10 +57,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('private server detail'), findsNothing);
-    expect(
-      find.text(moodMessages['Sad']!),
-      findsOneWidget,
-    );
+    expect(find.text(moodMessages['Sad']!), findsOneWidget);
 
     await tester.tap(find.text('Sad'));
     await tester.pumpAndSettle();
@@ -100,44 +120,39 @@ void main() {
     expect(find.text('Your check-ins will live here.'), findsOneWidget);
   });
 
-  testWidgets('mood history supports error, retry and local date presentation', (
-    tester,
-  ) async {
-    var loadAttempts = 0;
-    final service = _FakeMoodService(
-      historyLoader: () async {
-        loadAttempts++;
-        if (loadAttempts == 1) {
-          throw Exception('private server detail');
-        }
-        return [
-          {
-            'mood': 'Happy',
-            'created_at':
-                DateTime.utc(2026, 12, 1, 8).toIso8601String(),
-          },
-        ];
-      },
-    );
+  testWidgets(
+    'mood history supports error, retry and local date presentation',
+    (tester) async {
+      var loadAttempts = 0;
+      final service = _FakeMoodService(
+        historyLoader: () async {
+          loadAttempts++;
+          if (loadAttempts == 1) {
+            throw Exception('private server detail');
+          }
+          return [
+            {
+              'mood': 'Happy',
+              'created_at': DateTime.utc(2026, 12, 1, 8).toIso8601String(),
+            },
+          ];
+        },
+      );
 
-    await tester.pumpWidget(
-      _app(MoodHistoryScreen(moodService: service)),
-    );
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(_app(MoodHistoryScreen(moodService: service)));
+      await tester.pumpAndSettle();
 
-    expect(
-      find.text("We couldn't load your mood history."),
-      findsOneWidget,
-    );
-    expect(find.textContaining('private server detail'), findsNothing);
+      expect(find.text("We couldn't load your mood history."), findsOneWidget);
+      expect(find.textContaining('private server detail'), findsNothing);
 
-    await tester.tap(find.text('Retry'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
 
-    expect(loadAttempts, 2);
-    expect(find.text('Happy'), findsOneWidget);
-    expect(find.textContaining('2026'), findsOneWidget);
-  });
+      expect(loadAttempts, 2);
+      expect(find.text('Happy'), findsOneWidget);
+      expect(find.textContaining('2026'), findsOneWidget);
+    },
+  );
 
   testWidgets('mood controls remain readable in light and dark themes', (
     tester,
@@ -145,10 +160,7 @@ void main() {
     for (final brightness in [Brightness.light, Brightness.dark]) {
       final service = _FakeMoodService();
       await tester.pumpWidget(
-        _app(
-          MoodScreen(moodService: service),
-          brightness: brightness,
-        ),
+        _app(MoodScreen(moodService: service), brightness: brightness),
       );
       await tester.pumpAndSettle();
 
@@ -181,8 +193,7 @@ class _FakeMoodService implements MoodService {
   String? get activeUserId => 'test-user';
 
   @override
-  Future<void> saveMood(String mood) =>
-      saveMoodOverride(mood);
+  Future<void> saveMood(String mood) => saveMoodOverride(mood);
 
   Future<void> saveMoodOverride(String mood) =>
       saveMoodHandler?.call(mood) ?? Future<void>.value();

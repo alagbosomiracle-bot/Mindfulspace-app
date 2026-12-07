@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../data/mood_messages.dart';
@@ -40,8 +39,7 @@ class _MoodScreenState extends State<MoodScreen> {
   @override
   void initState() {
     super.initState();
-    _moodService =
-        widget.moodService ?? MoodService(userId: widget.userId);
+    _moodService = widget.moodService ?? MoodService(userId: widget.userId);
     loadMoodData();
   }
 
@@ -59,8 +57,7 @@ class _MoodScreenState extends State<MoodScreen> {
         affirmation = null;
         moodHistory = [];
       });
-      _moodService =
-          widget.moodService ?? MoodService(userId: widget.userId);
+      _moodService = widget.moodService ?? MoodService(userId: widget.userId);
       loadMoodData();
     }
   }
@@ -92,8 +89,7 @@ class _MoodScreenState extends State<MoodScreen> {
 
       setState(() {
         selectedMood = latestMood;
-        affirmation =
-            latestMood == null ? null : moodMessages[latestMood];
+        affirmation = latestMood == null ? null : moodMessages[latestMood];
         moodHistory = history;
         isLoading = false;
         loadError = false;
@@ -142,9 +138,7 @@ class _MoodScreenState extends State<MoodScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            'Unable to save your mood. Please try again.',
-          ),
+          content: Text('Unable to save your mood. Please try again.'),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -216,8 +210,8 @@ class _MoodScreenState extends State<MoodScreen> {
     final hour = date.hour == 0
         ? 12
         : date.hour > 12
-            ? date.hour - 12
-            : date.hour;
+        ? date.hour - 12
+        : date.hour;
 
     final minute = date.minute.toString().padLeft(2, '0');
     final period = date.hour >= 12 ? 'PM' : 'AM';
@@ -225,10 +219,7 @@ class _MoodScreenState extends State<MoodScreen> {
     return '$hour:$minute $period';
   }
 
-  Widget _buildMoodTile(
-    BuildContext context,
-    Map<String, String> mood,
-  ) {
+  Widget _buildMoodTile(BuildContext context, Map<String, String> mood) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
@@ -243,21 +234,11 @@ class _MoodScreenState extends State<MoodScreen> {
         duration: const Duration(milliseconds: 250),
         curve: Curves.easeOut,
         width: 100,
-        height: 108,
+        constraints: const BoxConstraints(minHeight: 108),
         decoration: BoxDecoration(
-          gradient: isSelected
-              ? LinearGradient(
-                  colors: [
-                    colors.primary,
-                    isDark
-                        ? const Color(0xFF625B85)
-                        : const Color(0xFF9B8BC5),
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                )
-              : null,
-          color: isSelected ? null : colors.surface,
+          color: isSelected
+              ? (isDark ? const Color(0xFFB9A8E3) : const Color(0xFF75639D))
+              : colors.surface,
           borderRadius: BorderRadius.circular(22),
           border: Border.all(
             color: isSelected
@@ -268,9 +249,7 @@ class _MoodScreenState extends State<MoodScreen> {
           boxShadow: [
             if (isSelected)
               BoxShadow(
-                color: colors.primary.withValues(
-                  alpha: isDark ? 0.18 : 0.15,
-                ),
+                color: colors.primary.withValues(alpha: isDark ? 0.18 : 0.15),
                 blurRadius: 14,
                 offset: const Offset(0, 5),
               ),
@@ -284,26 +263,26 @@ class _MoodScreenState extends State<MoodScreen> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(
-                  mood['emoji']!,
-                  style: const TextStyle(fontSize: 32),
-                ),
+                Text(mood['emoji']!, style: const TextStyle(fontSize: 32)),
                 const SizedBox(height: 9),
                 Text(
                   name,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelLarge?.copyWith(
                     fontWeight: FontWeight.w700,
                     color: isSelected
-                        ? Colors.white
+                        ? (isDark ? const Color(0xFF211B2B) : Colors.white)
                         : colors.onSurface,
                   ),
                 ),
                 if (isSelected) ...[
                   const SizedBox(height: 5),
-                  const Icon(
+                  Icon(
                     Icons.check_circle_rounded,
                     size: 15,
-                    color: Colors.white,
+                    color: isDark ? const Color(0xFF211B2B) : Colors.white,
                   ),
                 ],
               ],
@@ -314,10 +293,7 @@ class _MoodScreenState extends State<MoodScreen> {
     );
   }
 
-  Widget _buildHistoryCard(
-    BuildContext context,
-    Map<String, dynamic> record,
-  ) {
+  Widget _buildHistoryCard(BuildContext context, Map<String, dynamic> record) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
 
@@ -330,9 +306,7 @@ class _MoodScreenState extends State<MoodScreen> {
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: BorderSide(
-          color: colors.outlineVariant.withValues(alpha: 0.4),
-        ),
+        side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.4)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(15),
@@ -404,47 +378,45 @@ class _MoodScreenState extends State<MoodScreen> {
         surfaceTintColor: Colors.transparent,
       ),
       body: isLoading
-          ? const Center(
-              child: CircularProgressIndicator(),
-            )
+          ? const Center(child: CircularProgressIndicator())
           : loadError
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.cloud_off_outlined,
-                          size: 36,
-                          color: colors.error,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          "We couldn't load your mood data.",
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: colors.onSurface,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Check your connection and try again.',
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        OutlinedButton.icon(
-                          onPressed: loadMoodData,
-                          icon: const Icon(Icons.refresh_rounded),
-                          label: const Text('Retry'),
-                        ),
-                      ],
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.cloud_off_outlined,
+                      size: 36,
+                      color: colors.error,
                     ),
-                  ),
-                )
+                    const SizedBox(height: 12),
+                    Text(
+                      "We couldn't load your mood data.",
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: colors.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Check your connection and try again.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: loadMoodData,
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
+            )
           : RefreshIndicator(
               onRefresh: loadMoodData,
               child: SingleChildScrollView(
@@ -487,9 +459,7 @@ class _MoodScreenState extends State<MoodScreen> {
                         child: SizedBox(
                           width: 20,
                           height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                          ),
+                          child: CircularProgressIndicator(strokeWidth: 2),
                         ),
                       ),
                     ],
@@ -612,9 +582,7 @@ class _MoodScreenState extends State<MoodScreen> {
                           color: colors.surface,
                           borderRadius: BorderRadius.circular(22),
                           border: Border.all(
-                            color: colors.outlineVariant.withValues(
-                              alpha: 0.4,
-                            ),
+                            color: colors.outlineVariant.withValues(alpha: 0.4),
                           ),
                         ),
                         child: Column(
@@ -649,10 +617,7 @@ class _MoodScreenState extends State<MoodScreen> {
                     else
                       ...moodHistory
                           .take(3)
-                          .map((record) => _buildHistoryCard(
-                                context,
-                                record,
-                              )),
+                          .map((record) => _buildHistoryCard(context, record)),
 
                     const SizedBox(height: 12),
                   ],

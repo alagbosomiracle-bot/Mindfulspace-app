@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mindfulspace_app/controllers/affirmation_controller.dart';
 import 'package:mindfulspace_app/data/affirmations.dart';
 import 'package:mindfulspace_app/screens/affirmation_screen.dart';
 import 'package:mindfulspace_app/services/affirmation_service.dart';
+import 'package:mindfulspace_app/widgets/affirmation_card.dart';
 
 void main() {
   test('requesting another affirmation avoids immediate repetition', () async {
@@ -60,18 +62,21 @@ void main() {
     controller.dispose();
   });
 
-  test('failed removal keeps the favorite available for another attempt', () async {
-    final service = _FakeAffirmationService(
-      onRemove: (_) async => throw Exception('private database detail'),
-    )..favorites.add(affirmations.first);
-    final controller = AffirmationController(service: service);
-    await controller.loadFavorites();
+  test(
+    'failed removal keeps the favorite available for another attempt',
+    () async {
+      final service = _FakeAffirmationService(
+        onRemove: (_) async => throw Exception('private database detail'),
+      )..favorites.add(affirmations.first);
+      final controller = AffirmationController(service: service);
+      await controller.loadFavorites();
 
-    expect(await controller.toggleFavorite(), isFalse);
-    expect(controller.favorites, contains(affirmations.first));
-    expect(controller.errorMessage, contains('Unable to remove'));
-    controller.dispose();
-  });
+      expect(await controller.toggleFavorite(), isFalse);
+      expect(controller.favorites, contains(affirmations.first));
+      expect(controller.errorMessage, contains('Unable to remove'));
+      controller.dispose();
+    },
+  );
 
   test('overlapping favorite operations are blocked', () async {
     final completer = Completer<void>();
@@ -97,9 +102,7 @@ void main() {
 
   test('stale favorite loads are discarded after account switching', () async {
     final completer = Completer<List<String>>();
-    final service = _FakeAffirmationService(
-      onLoad: () => completer.future,
-    );
+    final service = _FakeAffirmationService(onLoad: () => completer.future);
     final controller = AffirmationController(service: service);
 
     service.activeUser = 'another-user';
@@ -112,40 +115,42 @@ void main() {
     controller.dispose();
   });
 
-  testWidgets('favorites can be removed in place and sharing is affirmation-only',
-      (tester) async {
-    final service = _FakeAffirmationService();
-    service.favorites.add(affirmations.first);
-    final controller = AffirmationController(service: service);
-    final sharedValues = <String>[];
+  testWidgets(
+    'favorites can be removed in place and sharing is affirmation-only',
+    (tester) async {
+      final service = _FakeAffirmationService();
+      service.favorites.add(affirmations.first);
+      final controller = AffirmationController(service: service);
+      final sharedValues = <String>[];
 
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: ThemeData.light(),
-        home: AffirmationScreen(
-          controller: controller,
-          onShare: (text) async => sharedValues.add(text),
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.light(),
+          home: AffirmationScreen(
+            controller: controller,
+            onShare: (text) async => sharedValues.add(text),
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text(affirmations.first), findsWidgets);
-    await tester.ensureVisible(find.byTooltip('Remove from favorites'));
-    await tester.tap(find.byTooltip('Remove from favorites'));
-    await tester.pumpAndSettle();
+      expect(find.text(affirmations.first), findsWidgets);
+      await tester.ensureVisible(find.byTooltip('Remove from favorites'));
+      await tester.tap(find.byTooltip('Remove from favorites'));
+      await tester.pumpAndSettle();
 
-    expect(service.favorites, isEmpty);
-    expect(find.text('Removed from favorites.'), findsOneWidget);
+      expect(service.favorites, isEmpty);
+      expect(find.text('Removed from favorites.'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Share'));
-    await tester.tap(find.text('Share'));
-    await tester.pumpAndSettle();
-    expect(sharedValues, [controller.currentAffirmation]);
-    expect(sharedValues.single, isNot(contains('user')));
+      await tester.ensureVisible(find.text('Share'));
+      await tester.tap(find.text('Share'));
+      await tester.pumpAndSettle();
+      expect(sharedValues, [controller.currentAffirmation]);
+      expect(sharedValues.single, isNot(contains('user')));
 
-    controller.dispose();
-  });
+      controller.dispose();
+    },
+  );
 
   testWidgets('favorites load error can be retried', (tester) async {
     var attempts = 0;
@@ -174,7 +179,9 @@ void main() {
     controller.dispose();
   });
 
-  testWidgets('affirmation card remains legible in both themes', (tester) async {
+  testWidgets('affirmation card remains legible in both themes', (
+    tester,
+  ) async {
     for (final brightness in [Brightness.light, Brightness.dark]) {
       final controller = AffirmationController(
         service: _FakeAffirmationService(),
@@ -190,6 +197,62 @@ void main() {
       expect(tester.takeException(), isNull);
       controller.dispose();
     }
+  });
+
+  testWidgets('affirmation actions adapt to enlarged text and reduced motion', (
+    tester,
+  ) async {
+    final controller = AffirmationController(
+      service: _FakeAffirmationService(),
+    );
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: const TextScaler.linear(2),
+            disableAnimations: true,
+          ),
+          child: child!,
+        ),
+        home: AffirmationScreen(controller: controller),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Favorite'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSize(find.byType(ElevatedButton).first).width,
+      greaterThanOrEqualTo(250),
+    );
+    expect(
+      tester.getSize(find.byType(OutlinedButton)).width,
+      greaterThanOrEqualTo(250),
+    );
+    expect(find.byType(Animate), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    controller.dispose();
+  });
+
+  testWidgets('affirmation entrance animation remains when motion is allowed', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: AffirmationCard(text: 'I can take this one moment at a time.'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(Animate), findsOneWidget);
   });
 }
 

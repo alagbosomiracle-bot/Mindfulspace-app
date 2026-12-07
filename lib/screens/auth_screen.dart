@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../constants/app_sizes.dart';
 import '../services/auth_service.dart';
-import '../theme/app_colors.dart';
 
 class AuthScreen extends StatefulWidget {
   final AuthService? authService;
@@ -171,6 +170,8 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final title = isRecovery
         ? 'Reset your password'
         : isLogin
@@ -183,18 +184,13 @@ class _AuthScreenState extends State<AuthScreen> {
         : 'CREATE ACCOUNT';
 
     return Scaffold(
-      body: Container(
-        width: double.infinity,
-        decoration: const BoxDecoration(gradient: AppColors.primaryGradient),
-        child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(AppSizes.screenPadding),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSizes.screenPadding),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
               child: Card(
-                elevation: 12,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppSizes.cardRadius),
-                ),
                 child: Padding(
                   padding: const EdgeInsets.all(25),
                   child: Form(
@@ -202,19 +198,16 @@ class _AuthScreenState extends State<AuthScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.self_improvement,
-                          size: 75,
-                          color: AppColors.primary,
+                          size: 64,
+                          color: colors.primary,
                         ),
                         const SizedBox(height: 15),
                         Text(
                           title,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.bold,
-                          ),
+                          style: theme.textTheme.headlineMedium,
                         ),
                         const SizedBox(height: 8),
                         Text(
@@ -222,7 +215,9 @@ class _AuthScreenState extends State<AuthScreen> {
                               ? 'We’ll send a secure link to your email.'
                               : 'Your peaceful space begins here.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.grey.shade600),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
                         ),
                         const SizedBox(height: 30),
                         if (!isLogin && !isRecovery) ...[
@@ -305,12 +300,12 @@ class _AuthScreenState extends State<AuthScreen> {
                         ElevatedButton(
                           onPressed: loading ? null : submit,
                           child: loading
-                              ? const SizedBox(
+                              ? SizedBox(
                                   height: 22,
                                   width: 22,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
-                                    color: Colors.white,
+                                    color: colors.onPrimaryContainer,
                                   ),
                                 )
                               : Text(actionLabel),

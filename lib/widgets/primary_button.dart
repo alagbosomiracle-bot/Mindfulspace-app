@@ -16,33 +16,48 @@ class PrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
+    final colors = Theme.of(context).colorScheme;
     final backgroundColor = premium
-        ? (isDark ? const Color(0xFFB9A8DD) : const Color(0xFF75639D))
-        : const Color(0xFF6C63FF);
-
-    final foregroundColor = premium && isDark
-        ? const Color(0xFF211F26)
-        : Colors.white;
+        ? colors.primaryContainer
+        : colors.secondaryContainer;
+    final foregroundColor = premium
+        ? colors.onPrimaryContainer
+        : colors.onSecondaryContainer;
+    final disabledBackgroundColor = colors.surfaceContainerHighest;
+    final disabledForegroundColor = colors.onSurface.withValues(alpha: 0.38);
 
     return SizedBox(
       width: double.infinity,
-      height: 58,
-      child: ElevatedButton.icon(
+      child: ElevatedButton(
         onPressed: onPressed,
-        icon: Icon(icon ?? Icons.check, size: 21),
-        label: Text(
-          text,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-        ),
         style: ElevatedButton.styleFrom(
           backgroundColor: backgroundColor,
           foregroundColor: foregroundColor,
-          elevation: premium ? 0 : 6,
+          disabledBackgroundColor: disabledBackgroundColor,
+          disabledForegroundColor: disabledForegroundColor,
+          minimumSize: const Size(double.infinity, 54),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
           ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon ?? Icons.check, size: 21),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                text,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

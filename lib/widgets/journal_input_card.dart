@@ -1,49 +1,25 @@
-
 import 'package:flutter/material.dart';
 
 class JournalInputCard extends StatelessWidget {
   final TextEditingController controller;
 
-  const JournalInputCard({
-    super.key,
-    required this.controller,
-  });
+  const JournalInputCard({super.key, required this.controller});
 
   @override
   Widget build(BuildContext context) {
-    final isDark =
-        Theme.of(context).brightness == Brightness.dark;
-
-    final surfaceColor = isDark
-        ? const Color(0xFF2C2932)
-        : const Color(0xFFFFFEFC);
-
-    final textColor = isDark
-        ? const Color(0xFFF4F0F7)
-        : const Color(0xFF37323F);
-
-    final mutedColor = isDark
-        ? const Color(0xFFC0B9CA)
-        : const Color(0xFF756F7B);
-
-    final borderColor = isDark
-        ? const Color(0xFF494351)
-        : const Color(0xFFE6E0E9);
-
-    final accentColor = isDark
-        ? const Color(0xFFB9A8DD)
-        : const Color(0xFF75639D);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final textColor = colors.onSurface;
+    final mutedColor = colors.onSurfaceVariant;
+    final borderColor = colors.outlineVariant;
+    final accentColor = colors.primary;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Icon(
-              Icons.edit_note_rounded,
-              color: accentColor,
-              size: 25,
-            ),
+            Icon(Icons.edit_note_rounded, color: accentColor, size: 25),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -63,11 +39,7 @@ class JournalInputCard extends StatelessWidget {
 
         Text(
           'No perfect words needed. Just be yourself.',
-          style: TextStyle(
-            color: mutedColor,
-            fontSize: 13,
-            height: 1.5,
-          ),
+          style: theme.textTheme.bodyMedium?.copyWith(color: mutedColor),
         ),
 
         const SizedBox(height: 16),
@@ -76,7 +48,7 @@ class JournalInputCard extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: surfaceColor,
+            color: colors.surface,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: borderColor),
           ),
@@ -87,20 +59,12 @@ class JournalInputCard extends StatelessWidget {
                 minLines: 5,
                 maxLines: 12,
                 keyboardType: TextInputType.multiline,
-                textCapitalization:
-                    TextCapitalization.sentences,
+                textCapitalization: TextCapitalization.sentences,
                 cursorColor: accentColor,
-                style: TextStyle(
-                  color: textColor,
-                  fontSize: 15,
-                  height: 1.7,
-                ),
+                style: TextStyle(color: textColor, fontSize: 15, height: 1.7),
                 decoration: InputDecoration(
                   hintText: "What's on your mind today?",
-                  hintStyle: TextStyle(
-                    color: mutedColor,
-                    fontSize: 14,
-                  ),
+                  hintStyle: TextStyle(color: mutedColor, fontSize: 14),
                   filled: false,
                   isDense: true,
                   contentPadding: EdgeInsets.zero,
@@ -125,32 +89,40 @@ class JournalInputCard extends StatelessWidget {
                       ? 0
                       : text.split(RegExp(r'\s+')).length;
 
-                  return Row(
+                  final writePace = Row(
                     children: [
-                      Icon(
-                        Icons.spa_outlined,
-                        color: accentColor,
-                        size: 16,
-                      ),
+                      Icon(Icons.spa_outlined, color: accentColor, size: 16),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
                           'Write at your own pace',
-                          style: TextStyle(
+                          style: theme.textTheme.bodySmall?.copyWith(
                             color: mutedColor,
-                            fontSize: 11,
                           ),
                         ),
                       ),
-                      Text(
-                        '$wordCount '
-                        '${wordCount == 1 ? 'word' : 'words'}',
-                        style: TextStyle(
-                          color: mutedColor,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
+                    ],
+                  );
+                  final count = Text(
+                    '$wordCount ${wordCount == 1 ? 'word' : 'words'}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: mutedColor,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  );
+
+                  if (MediaQuery.textScalerOf(context).scale(1) > 1.2) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [writePace, count],
+                    );
+                  }
+
+                  return Row(
+                    children: [
+                      Expanded(child: writePace),
+                      const SizedBox(width: 8),
+                      count,
                     ],
                   );
                 },

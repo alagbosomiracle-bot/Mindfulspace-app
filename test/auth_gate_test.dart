@@ -7,6 +7,7 @@ import 'package:mindfulspace_app/main.dart' show AuthGate;
 import 'package:mindfulspace_app/screens/auth_screen.dart';
 import 'package:mindfulspace_app/screens/password_recovery_screen.dart';
 import 'package:mindfulspace_app/services/auth_service.dart';
+import 'package:mindfulspace_app/services/notification_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -39,6 +40,47 @@ void main() {
     await service.dispose();
     themeController.dispose();
   });
+
+  testWidgets(
+    'reminder cancellation failure does not hold the signed-out gate',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final auth = _FakeAuthService();
+      final reminders = _LifecycleReminders();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AuthGate(authService: auth, notificationService: reminders),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(reminders.accounts, [null]);
+
+      auth.currentSessionValue = _session();
+      auth.emit(AuthChangeEvent.passwordRecovery, auth.currentSessionValue);
+      await tester.pumpAndSettle();
+      expect(find.byType(PasswordRecoveryScreen), findsOneWidget);
+      expect(reminders.accounts, [null, 'test-user']);
+
+      auth.currentSessionValue = null;
+      auth.emit(AuthChangeEvent.signedOut, null);
+      await tester.pumpAndSettle();
+      expect(find.byType(AuthScreen), findsOneWidget);
+      expect(reminders.accounts, [null, 'test-user', null]);
+
+      reminders.cancellation.completeError(
+        StateError('Synthetic cancellation failure'),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Reminder cancellation could not be confirmed'),
+        findsOneWidget,
+      );
+      expect(find.byType(AuthScreen), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await auth.dispose();
+    },
+  );
 
   testWidgets('auth callback errors offer a safe return to sign in', (
     tester,
@@ -105,6 +147,16 @@ class _FakeAuthService implements AuthService {
   Future<String?> getCurrentUserName() async => 'Taylor';
 
   @override
+  Future<AuthProfile?> getProfile() async => const AuthProfile(
+    id: 'test-user',
+    name: 'Taylor',
+    email: 'person@example.com',
+  );
+
+  @override
+  Future<String> updateProfileName(String name) async => name;
+
+  @override
   Future<void> signIn({
     required String email,
     required String password,
@@ -125,4 +177,15 @@ class _FakeAuthService implements AuthService {
 
   @override
   Future<void> signOut() async {}
+}
+
+class _LifecycleReminders extends DailyReminderService {
+  final accounts = <String?>[];
+  final cancellation = Completer<void>();
+
+  @override
+  Future<void> reconcileAccount(String? userId) {
+    accounts.add(userId);
+    return accounts.length == 3 ? cancellation.future : Future.value();
+  }
 }

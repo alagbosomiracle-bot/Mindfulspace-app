@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 class AppTheme {
@@ -16,18 +15,31 @@ class AppTheme {
   static const Color darkMutedText = Color(0xFFC0B9CA);
   static const Color darkBorder = Color(0xFF494351);
 
-  static ThemeData lightTheme = ThemeData(
+  static final ColorScheme _lightColorScheme = ColorScheme.fromSeed(
+    seedColor: primary,
+    brightness: Brightness.light,
+    primary: primary,
+    secondary: sage,
+    surface: warmWhite,
+    onSurface: deepPlum,
+  );
+
+  static final ColorScheme _darkColorScheme = ColorScheme.fromSeed(
+    seedColor: primary,
+    brightness: Brightness.dark,
+    primary: const Color(0xFFB9A8E3),
+    onPrimary: const Color(0xFF211B2B),
+    secondary: sage,
+    onSecondary: const Color(0xFF20271F),
+    surface: darkSurface,
+    onSurface: darkText,
+  );
+
+  static final ThemeData lightTheme = ThemeData(
     useMaterial3: true,
     brightness: Brightness.light,
     fontFamily: 'Roboto',
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: primary,
-      brightness: Brightness.light,
-      primary: primary,
-      secondary: sage,
-      surface: warmWhite,
-      onSurface: deepPlum,
-    ),
+    colorScheme: _lightColorScheme,
     scaffoldBackgroundColor: ivory,
     appBarTheme: const AppBarTheme(
       centerTitle: true,
@@ -42,9 +54,7 @@ class AppTheme {
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),
-        side: BorderSide(
-          color: deepPlum.withValues(alpha: 0.06),
-        ),
+        side: BorderSide(color: deepPlum.withValues(alpha: 0.06)),
       ),
     ),
     textTheme: const TextTheme(
@@ -71,21 +81,9 @@ class AppTheme {
         fontSize: 16,
         fontWeight: FontWeight.w600,
       ),
-      bodyLarge: TextStyle(
-        color: deepPlum,
-        fontSize: 15,
-        height: 1.5,
-      ),
-      bodyMedium: TextStyle(
-        color: mutedText,
-        fontSize: 14,
-        height: 1.5,
-      ),
-      bodySmall: TextStyle(
-        color: mutedText,
-        fontSize: 12,
-        height: 1.4,
-      ),
+      bodyLarge: TextStyle(color: deepPlum, fontSize: 15, height: 1.5),
+      bodyMedium: TextStyle(color: mutedText, fontSize: 14, height: 1.5),
+      bodySmall: TextStyle(color: mutedText, fontSize: 12, height: 1.4),
     ),
     dividerTheme: DividerThemeData(
       color: deepPlum.withValues(alpha: 0.08),
@@ -109,43 +107,28 @@ class AppTheme {
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
         minimumSize: const Size(double.infinity, 54),
-        backgroundColor: primary,
-        foregroundColor: Colors.white,
+        backgroundColor: _lightColorScheme.primaryContainer,
+        foregroundColor: _lightColorScheme.onPrimaryContainer,
         elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-        ),
-        textStyle: const TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w600,
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: warmWhite,
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 18,
-        vertical: 16,
-      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(18),
-        borderSide: BorderSide(
-          color: deepPlum.withValues(alpha: 0.10),
-        ),
+        borderSide: BorderSide(color: deepPlum.withValues(alpha: 0.10)),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(18),
-        borderSide: BorderSide(
-          color: deepPlum.withValues(alpha: 0.10),
-        ),
+        borderSide: BorderSide(color: deepPlum.withValues(alpha: 0.10)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(18),
-        borderSide: const BorderSide(
-          color: primary,
-          width: 1.5,
-        ),
+        borderSide: const BorderSide(color: primary, width: 1.5),
       ),
     ),
     progressIndicatorTheme: const ProgressIndicatorThemeData(
@@ -154,20 +137,11 @@ class AppTheme {
     ),
   );
 
-  static ThemeData darkTheme = ThemeData(
+  static final ThemeData darkTheme = ThemeData(
     useMaterial3: true,
     brightness: Brightness.dark,
     fontFamily: 'Roboto',
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: primary,
-      brightness: Brightness.dark,
-      primary: const Color(0xFFB9A8E3),
-      onPrimary: const Color(0xFF211B2B),
-      secondary: sage,
-      onSecondary: const Color(0xFF20271F),
-      surface: darkSurface,
-      onSurface: darkText,
-    ),
+    colorScheme: _darkColorScheme,
     scaffoldBackgroundColor: darkBackground,
     appBarTheme: const AppBarTheme(
       centerTitle: true,
@@ -182,10 +156,7 @@ class AppTheme {
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),
-        side: const BorderSide(
-          color: darkBorder,
-          width: 0.6,
-        ),
+        side: const BorderSide(color: darkBorder, width: 0.6),
       ),
     ),
     textTheme: const TextTheme(
@@ -212,21 +183,9 @@ class AppTheme {
         fontSize: 16,
         fontWeight: FontWeight.w600,
       ),
-      bodyLarge: TextStyle(
-        color: darkText,
-        fontSize: 15,
-        height: 1.5,
-      ),
-      bodyMedium: TextStyle(
-        color: darkMutedText,
-        fontSize: 14,
-        height: 1.5,
-      ),
-      bodySmall: TextStyle(
-        color: darkMutedText,
-        fontSize: 12,
-        height: 1.4,
-      ),
+      bodyLarge: TextStyle(color: darkText, fontSize: 15, height: 1.5),
+      bodyMedium: TextStyle(color: darkMutedText, fontSize: 14, height: 1.5),
+      bodySmall: TextStyle(color: darkMutedText, fontSize: 12, height: 1.4),
     ),
     dividerTheme: const DividerThemeData(
       color: darkBorder,
@@ -250,25 +209,17 @@ class AppTheme {
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
         minimumSize: const Size(double.infinity, 54),
-        backgroundColor: const Color(0xFFB9A8E3),
-        foregroundColor: const Color(0xFF211B2B),
+        backgroundColor: _darkColorScheme.primaryContainer,
+        foregroundColor: _darkColorScheme.onPrimaryContainer,
         elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-        ),
-        textStyle: const TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w600,
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: darkElevated,
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 18,
-        vertical: 16,
-      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
       hintStyle: const TextStyle(color: darkMutedText),
       labelStyle: const TextStyle(color: darkMutedText),
       border: OutlineInputBorder(
@@ -281,10 +232,7 @@ class AppTheme {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(18),
-        borderSide: const BorderSide(
-          color: Color(0xFFB9A8E3),
-          width: 1.5,
-        ),
+        borderSide: const BorderSide(color: Color(0xFFB9A8E3), width: 1.5),
       ),
     ),
     progressIndicatorTheme: const ProgressIndicatorThemeData(

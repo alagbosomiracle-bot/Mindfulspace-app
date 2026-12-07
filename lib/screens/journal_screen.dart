@@ -10,7 +10,9 @@ import '../widgets/journal_tile.dart';
 class JournalScreen extends StatefulWidget {
   final JournalService? journalService;
 
-  const JournalScreen({super.key, this.journalService});
+  final String? userId;
+
+  const JournalScreen({super.key, this.journalService, this.userId});
 
   @override
   State<JournalScreen> createState() => _JournalScreenState();
@@ -18,6 +20,7 @@ class JournalScreen extends StatefulWidget {
 
 class _JournalScreenState extends State<JournalScreen> {
   late final JournalService _journalService;
+  JournalSubmission? _pendingSubmission;
 
   final TextEditingController _controller = TextEditingController();
 
@@ -37,7 +40,8 @@ class _JournalScreenState extends State<JournalScreen> {
   @override
   void initState() {
     super.initState();
-    _journalService = widget.journalService ?? JournalService();
+    _journalService =
+        widget.journalService ?? JournalService(userId: widget.userId);
     _controller.addListener(_handleDraftChanged);
     loadEntries();
   }
@@ -100,16 +104,22 @@ class _JournalScreenState extends State<JournalScreen> {
       return;
     }
 
+    final pending = _pendingSubmission;
+    final submission = pending?.content == text && pending?.mood == selectedMood
+        ? pending!
+        : JournalSubmission(text, selectedMood);
+    _pendingSubmission = submission;
     setState(() {
       isSaving = true;
     });
 
     try {
-      await _journalService.addEntry(text, selectedMood);
+      await _journalService.addEntry(submission);
+      _pendingSubmission = null;
 
       if (!mounted) return;
 
-      if (_controller.text == originalText) {
+      if (_controller.text == originalText && selectedMood == submission.mood) {
         _controller.clear();
       }
 
@@ -135,8 +145,7 @@ class _JournalScreenState extends State<JournalScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Unable to save your journal entry. '
-            'Please try again.',
+            'Journal save could not be confirmed. Retry the same draft to avoid a duplicate.',
           ),
         ),
       );

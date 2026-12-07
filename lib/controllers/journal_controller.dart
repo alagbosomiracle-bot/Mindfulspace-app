@@ -9,6 +9,8 @@ class JournalController extends ChangeNotifier {
   List<Map<String, dynamic>> entries = [];
 
   bool isLoading = false;
+  bool _saving = false;
+  JournalSubmission? _pendingSubmission;
 
   String selectedMood = "😊 Happy";
 
@@ -27,19 +29,27 @@ class JournalController extends ChangeNotifier {
   }
 
   Future<void> saveEntry() async {
-    if (textController.text.trim().isEmpty) return;
+    final text = textController.text.trim();
+    if (text.isEmpty || _saving) return;
+    final pending = _pendingSubmission;
+    final submission = pending?.content == text && pending?.mood == selectedMood
+        ? pending!
+        : JournalSubmission(text, selectedMood);
+    _pendingSubmission = submission;
+    _saving = true;
 
     try {
-      await _service.addEntry(
-        textController.text.trim(),
-        selectedMood,
-      );
-
-      textController.clear();
-
+      await _service.addEntry(submission);
+      _pendingSubmission = null;
+      if (textController.text.trim() == submission.content &&
+          selectedMood == submission.mood) {
+        textController.clear();
+      }
       await loadEntries();
     } catch (error) {
       debugPrint('Journal entry save failed (${error.runtimeType}).');
+    } finally {
+      _saving = false;
     }
   }
 

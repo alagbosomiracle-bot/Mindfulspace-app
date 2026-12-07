@@ -9,6 +9,7 @@ import 'screens/auth_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/password_recovery_screen.dart';
 import 'controllers/theme_controller.dart';
+import 'services/notification_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -35,6 +36,13 @@ class MindfulSpaceApp extends StatefulWidget {
 
 class _MindfulSpaceAppState extends State<MindfulSpaceApp> {
   final ThemeController themeController = ThemeController();
+  final DailyReminderService notificationService = DailyReminderService();
+
+  @override
+  void dispose() {
+    themeController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -46,8 +54,11 @@ class _MindfulSpaceAppState extends State<MindfulSpaceApp> {
           title: 'MindfulSpace',
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
-          themeMode: themeController.isDark ? ThemeMode.dark : ThemeMode.light,
-          home: HomeWrapper(themeController: themeController),
+          themeMode: themeController.themeMode,
+          home: HomeWrapper(
+            themeController: themeController,
+            notificationService: notificationService,
+          ),
         );
       },
     );
@@ -56,26 +67,41 @@ class _MindfulSpaceAppState extends State<MindfulSpaceApp> {
 
 class HomeWrapper extends StatelessWidget {
   final ThemeController themeController;
+  final DailyReminderService notificationService;
 
-  const HomeWrapper({super.key, required this.themeController});
+  const HomeWrapper({
+    super.key,
+    required this.themeController,
+    required this.notificationService,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return AuthGate(themeController: themeController);
+    return AuthGate(
+      themeController: themeController,
+      notificationService: notificationService,
+    );
   }
 }
 
 class AuthGate extends StatelessWidget {
   final ThemeController? themeController;
   final AuthService? authService;
+  final DailyReminderService? notificationService;
 
-  const AuthGate({super.key, this.themeController, this.authService});
+  const AuthGate({
+    super.key,
+    this.themeController,
+    this.authService,
+    this.notificationService,
+  });
 
   @override
   Widget build(BuildContext context) {
     return _AuthGateContent(
       themeController: themeController,
       authService: authService,
+      notificationService: notificationService,
     );
   }
 }
@@ -83,20 +109,26 @@ class AuthGate extends StatelessWidget {
 class _AuthGateContent extends StatefulWidget {
   final ThemeController? themeController;
   final AuthService? authService;
+  final DailyReminderService? notificationService;
 
   const _AuthGateContent({
     required this.themeController,
     required this.authService,
+    this.notificationService,
   });
 
   @override
   State<_AuthGateContent> createState() => _AuthGateContentState();
 }
 
-class _AuthGateContentState extends State<_AuthGateContent> {
+class _AuthGateContentState extends State<_AuthGateContent>
+    with WidgetsBindingObserver {
   late final AuthService _authService;
   late final ThemeController _themeController;
   late final bool _ownsThemeController;
+  late final DailyReminderService _notificationService;
+  late final bool _hasInjectedNotificationService;
+  String? _activeUserId;
   StreamSubscription<AuthState>? _authSubscription;
 
   AuthState? _authState;
@@ -110,12 +142,50 @@ class _AuthGateContentState extends State<_AuthGateContent> {
     _authService = widget.authService ?? SupabaseAuthService();
     _ownsThemeController = widget.themeController == null;
     _themeController = widget.themeController ?? ThemeController();
+    _notificationService = widget.notificationService ?? DailyReminderService();
+    _hasInjectedNotificationService = widget.notificationService != null;
     _authState = AuthState(
       AuthChangeEvent.initialSession,
       _authService.currentSession,
     );
+    WidgetsBinding.instance.addObserver(this);
+    _syncReminders(_authService.currentSession?.user.id);
     _isLoading = false;
     _listenToAuthChanges();
+  }
+
+  void _syncReminders(String? userId) {
+    _activeUserId = userId;
+    if (!_hasInjectedNotificationService) return;
+    _notificationService.setActiveAccount(userId);
+    unawaited(_reconcileReminders(userId));
+  }
+
+  Future<void> _reconcileReminders(String? userId) async {
+    try {
+      await _notificationService
+          .reconcileAccount(userId)
+          .timeout(const Duration(seconds: 5));
+    } catch (_) {
+      if (!mounted || userId != _activeUserId) return;
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text(
+            userId == null
+                ? 'Reminder cancellation could not be confirmed. Check Android notification settings.'
+                : 'Reminder status could not be confirmed. Check notification settings.',
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _syncReminders(_authService.currentSession?.user.id);
+    }
   }
 
   void _continueAfterAuthError() {
@@ -144,6 +214,10 @@ class _AuthGateContentState extends State<_AuthGateContent> {
 
   void _handleAuthState(AuthState state) {
     if (!mounted) return;
+    final newUserId = state.session?.user.id;
+    if (newUserId != _activeUserId || state.event == AuthChangeEvent.signedIn) {
+      _syncReminders(newUserId);
+    }
 
     setState(() {
       _authState = state;
@@ -184,6 +258,7 @@ class _AuthGateContentState extends State<_AuthGateContent> {
   Future<void> _retryAuthState() async {
     await _authSubscription?.cancel();
     if (!mounted) return;
+    _syncReminders(_authService.currentSession?.user.id);
 
     setState(() {
       _isLoading = false;
@@ -198,6 +273,7 @@ class _AuthGateContentState extends State<_AuthGateContent> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _authSubscription?.cancel();
     if (_ownsThemeController) {
       _themeController.dispose();
@@ -291,6 +367,7 @@ class _AuthGateContentState extends State<_AuthGateContent> {
             themeController: _themeController,
             userId: user.id,
             authService: _authService,
+            notificationService: _notificationService,
           );
         },
       ),

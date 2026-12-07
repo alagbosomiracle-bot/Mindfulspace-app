@@ -69,11 +69,44 @@ void main() {
     final textField = tester.widget<TextField>(find.byType(TextField));
     expect(textField.controller!.text, 'A private reflection');
     expect(
-      find.text('Unable to save your journal entry. Please try again.'),
+      find.text(
+        'Journal save could not be confirmed. Retry the same draft to avoid a duplicate.',
+      ),
       findsOneWidget,
     );
     expect(find.textContaining('private server detail'), findsNothing);
   });
+
+  testWidgets(
+    'ambiguous save keeps the same request ID and timestamp on retry',
+    (tester) async {
+      _setLargeViewport(tester);
+      var attempts = 0;
+      final service = _FakeJournalService(
+        load: () async => [],
+        save: (_, _) async {
+          if (++attempts == 1) throw TimeoutException('synthetic transport');
+        },
+      );
+      await tester.pumpWidget(_journalApp(service));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Synthetic reflection');
+      await tester.tap(find.text('Save Reflection'));
+      await tester.pumpAndSettle();
+      expect(service.submissions, hasLength(1));
+      await tester.tap(find.text('Save Reflection'));
+      await tester.pumpAndSettle();
+      expect(service.submissions, hasLength(2));
+      expect(
+        identical(service.submissions.first, service.submissions.last),
+        isTrue,
+      );
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        isEmpty,
+      );
+    },
+  );
 
   testWidgets(
     'successful save with failed refresh keeps prior entries and reports both outcomes',
@@ -258,8 +291,13 @@ class _FakeJournalService implements JournalService {
   @override
   Future<List<Map<String, dynamic>>> getEntries() => load();
 
+  final submissions = <JournalSubmission>[];
+
   @override
-  Future<void> addEntry(String text, String mood) => save(text, mood);
+  Future<void> addEntry(JournalSubmission submission) {
+    submissions.add(submission);
+    return save(submission.content, submission.mood);
+  }
 
   @override
   Future<void> deleteEntry(int id) => delete(id);

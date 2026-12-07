@@ -1,298 +1,249 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../controllers/theme_controller.dart';
+import '../services/account_deletion_service.dart';
 import '../services/auth_service.dart';
+import '../services/notification_service.dart';
+import 'change_password_screen.dart';
+import 'delete_account_screen.dart';
+import 'information_screens.dart';
+import 'notifications_screen.dart';
+import 'privacy_screen.dart';
+import 'profile_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
-  final ThemeController themeController;
-  final AuthService? authService;
-
   const SettingsScreen({
     super.key,
     required this.themeController,
     this.authService,
+    this.userId,
+    this.notificationService,
+    this.deletionService,
+    this.onProfileUpdated,
   });
+
+  final ThemeController themeController;
+  final AuthService? authService;
+  final String? userId;
+  final DailyReminderService? notificationService;
+  final AccountDeletionService? deletionService;
+  final VoidCallback? onProfileUpdated;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  late final AuthService _authService;
-  bool _isSigningOut = false;
-  bool _isConfirmingSignOut = false;
+  late final _auth = widget.authService ?? SupabaseAuthService();
+  bool _signingOut = false;
+  bool _confirming = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _authService = widget.authService ?? SupabaseAuthService();
-  }
-
-  Future<void> _confirmSignOut() async {
-    if (_isSigningOut || _isConfirmingSignOut) return;
-
-    _isConfirmingSignOut = true;
+  Future<void> _signOut() async {
+    if (_signingOut || _confirming) return;
+    final originalUser = _auth.currentSession?.user.id;
+    _confirming = true;
     try {
-      final theme = Theme.of(context);
-      final colors = theme.colorScheme;
       final confirmed = await showDialog<bool>(
         context: context,
-        builder: (dialogContext) => AlertDialog(
-          backgroundColor: colors.surface,
-          icon: Icon(Icons.logout_rounded, color: colors.primary),
-          title: const Text('Sign out?', textAlign: TextAlign.center),
+        builder: (context) => AlertDialog(
+          backgroundColor: Theme.of(context).colorScheme.surface,
+          title: const Text('Sign out?'),
           content: const Text(
             'You can sign back in any time to continue your wellness journey.',
-            textAlign: TextAlign.center,
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
+              onPressed: () => Navigator.pop(context, false),
               child: const Text('Stay signed in'),
             ),
             TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              style: TextButton.styleFrom(foregroundColor: colors.error),
+              onPressed: () => Navigator.pop(context, true),
               child: const Text('Sign out'),
             ),
           ],
         ),
       );
-
-      if (!mounted || confirmed != true) return;
-      setState(() {
-        _isSigningOut = true;
-      });
-
-      await _authService.signOut();
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("We couldn't sign you out. Please try again."),
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isSigningOut = false;
-        });
+      if (!mounted ||
+          confirmed != true ||
+          _auth.currentSession?.user.id != originalUser) {
+        return;
       }
-      _isConfirmingSignOut = false;
+      setState(() => _signingOut = true);
+      await _auth.signOut().timeout(const Duration(seconds: 8));
+    } catch (_) {
+      if (mounted && _auth.currentSession?.user.id == originalUser) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("We couldn't sign you out. Please try again."),
+          ),
+        );
+      }
+    } finally {
+      _confirming = false;
+      if (mounted) setState(() => _signingOut = false);
     }
   }
 
+  Future<void> _openProfile(Widget page) async {
+    final changed = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute<bool>(builder: (_) => page));
+    if (mounted && changed == true) widget.onProfileUpdated?.call();
+  }
+
+  Widget _link(
+    String title,
+    IconData icon,
+    Widget page, {
+    VoidCallback? onTap,
+  }) => ListTile(
+    leading: Icon(icon),
+    title: Text(title),
+    trailing: const Icon(Icons.chevron_right_rounded),
+    onTap: onTap ?? () => openSettingsPage(context, page),
+  );
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final isDark = widget.themeController.isDark;
+    final userId = widget.userId ?? _auth.currentSession?.user.id;
+    final reminder = widget.notificationService;
+    final auth = _auth;
+    const unavailable = InformationPage(
+      title: 'Account settings',
+      children: [Text('This account action is temporarily unavailable.')],
+    );
+    final profile = userId == null
+        ? unavailable
+        : ProfileScreen(authService: auth, userId: userId);
+    final password = switch ((userId, auth)) {
+      (final String id, final AccountPasswordService passwordService) =>
+        ChangePasswordScreen(
+          service: passwordService,
+          userId: id,
+          isCurrentAccount: () => auth.currentSession?.user.id == id,
+        ),
+      _ => unavailable,
+    };
+    final deletion = userId == null
+        ? unavailable
+        : DeleteAccountScreen(
+            auth: auth,
+            userId: userId,
+            reminders: reminder,
+            service:
+                widget.deletionService ??
+                (SupabaseAccountDeletionService.enabled &&
+                        auth is SupabaseAuthService
+                    ? SupabaseAccountDeletionService(
+                        auth,
+                        Supabase.instance.client,
+                      )
+                    : null),
+          );
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-        children: [
-          Text('Make it yours', style: theme.textTheme.headlineMedium),
-          const SizedBox(height: 6),
-          Text(
-            'Create a space that feels comfortable for you.',
-            style: theme.textTheme.bodyMedium,
-          ),
-          const SizedBox(height: 30),
-
-          _SectionLabel(title: 'APPEARANCE', theme: theme),
-          const SizedBox(height: 12),
-
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                secondary: Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: colors.primary.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                  child: Icon(
-                    isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
-                    color: colors.primary,
-                  ),
-                ),
-                title: Text(
-                  isDark ? 'Dark mode' : 'Light mode',
-                  style: theme.textTheme.titleMedium,
-                ),
-                subtitle: Text(
-                  isDark
-                      ? 'A softer, darker space for winding down.'
-                      : 'A warm, gentle look for your day.',
-                  style: theme.textTheme.bodyMedium,
-                ),
-                value: isDark,
-                onChanged: (_) => widget.themeController.toggleTheme(),
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 30),
-
-          _SectionLabel(title: 'GENERAL', theme: theme),
-          const SizedBox(height: 12),
-
-          Card(
-            child: Column(
+    return InformationPage(
+      title: 'Settings',
+      children: [
+        Card(
+          child: AnimatedBuilder(
+            animation: widget.themeController,
+            builder: (context, _) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _SettingsRow(
-                  icon: Icons.notifications_none_rounded,
-                  title: 'Notifications',
-                  subtitle: 'Coming soon',
-                  theme: theme,
+                const ListTile(
+                  leading: Icon(Icons.palette_outlined),
+                  title: Text('Appearance'),
                 ),
-                Divider(
-                  height: 1,
-                  indent: 64,
-                  endIndent: 16,
-                  color: theme.dividerColor,
-                ),
-                _SettingsRow(
-                  icon: Icons.person_outline_rounded,
-                  title: 'Profile',
-                  subtitle: 'Coming soon',
-                  theme: theme,
-                ),
-                Divider(
-                  height: 1,
-                  indent: 64,
-                  endIndent: 16,
-                  color: theme.dividerColor,
-                ),
-                _SettingsRow(
-                  icon: Icons.lock_outline_rounded,
-                  title: 'Privacy',
-                  subtitle: 'Coming soon',
-                  theme: theme,
-                ),
+                for (final preference in ThemePreference.values)
+                  ListTile(
+                    title: Text(switch (preference) {
+                      ThemePreference.light => 'Light',
+                      ThemePreference.dark => 'Dark',
+                      ThemePreference.system => 'System',
+                    }),
+                    selected: widget.themeController.preference == preference,
+                    trailing: widget.themeController.preference == preference
+                        ? const Icon(Icons.check)
+                        : null,
+                    onTap: () async {
+                      try {
+                        await widget.themeController.setPreference(preference);
+                      } catch (_) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Appearance could not be saved.'),
+                            ),
+                          );
+                        }
+                      }
+                    },
+                  ),
               ],
             ),
           ),
-
-          const SizedBox(height: 16),
-
-          Card(
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 4,
+        ),
+        Card(
+          child: Column(
+            children: [
+              _link(
+                'Profile',
+                Icons.person_outline_rounded,
+                profile,
+                onTap: () => _openProfile(profile),
               ),
-              leading: Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: colors.primary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(15),
+              _link('Change password', Icons.password_rounded, password),
+              _link('Delete account', Icons.person_remove_outlined, deletion),
+            ],
+          ),
+        ),
+        Card(
+          child: Column(
+            children: [
+              _link(
+                'Notifications',
+                Icons.notifications_outlined,
+                userId == null || reminder == null
+                    ? unavailable
+                    : NotificationsScreen(
+                        userId: userId,
+                        reminderService: reminder,
+                      ),
+              ),
+              _link(
+                'Privacy',
+                Icons.lock_outline_rounded,
+                PrivacyScreen(
+                  openProfile: () => _openProfile(profile),
+                  password: password,
+                  deletion: deletion,
                 ),
-                child: Icon(Icons.logout_rounded, color: colors.primary),
               ),
-              title: Text('Sign out', style: theme.textTheme.titleMedium),
-              subtitle: Text(
-                'Sign out of your account on this device.',
-                style: theme.textTheme.bodyMedium,
+            ],
+          ),
+        ),
+        Card(
+          child: Column(
+            children: [
+              ...legalLinks(context),
+              _link(
+                'About MindfulSpace',
+                Icons.info_outline_rounded,
+                const AboutScreen(),
               ),
-              trailing: _isSigningOut
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Icon(
-                      Icons.chevron_right_rounded,
-                      color: colors.onSurfaceVariant,
-                    ),
-              onTap: _isSigningOut ? null : _confirmSignOut,
-            ),
+            ],
           ),
-
-          const SizedBox(height: 40),
-
-          Icon(
-            Icons.spa_rounded,
-            color: colors.primary.withValues(alpha: 0.8),
-            size: 28,
+        ),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.logout_rounded),
+            title: const Text('Sign out'),
+            trailing: _signingOut ? const CircularProgressIndicator() : null,
+            onTap: _signingOut ? null : _signOut,
           ),
-          const SizedBox(height: 8),
-          Text(
-            'MindfulSpace',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleMedium,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Take your time. You are growing.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Version 1.0',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: colors.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SectionLabel extends StatelessWidget {
-  final String title;
-  final ThemeData theme;
-
-  const _SectionLabel({required this.title, required this.theme});
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      title,
-      style: theme.textTheme.labelMedium?.copyWith(
-        letterSpacing: 1.4,
-        fontWeight: FontWeight.w700,
-        color: theme.colorScheme.onSurfaceVariant,
-      ),
-    );
-  }
-}
-
-class _SettingsRow extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final ThemeData theme;
-
-  const _SettingsRow({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.theme,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = theme.colorScheme;
-
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      leading: Icon(icon, color: colors.primary, size: 23),
-      title: Text(title, style: theme.textTheme.titleMedium),
-      subtitle: Text(subtitle, style: theme.textTheme.bodyMedium),
-      trailing: Icon(
-        Icons.chevron_right_rounded,
-        color: colors.onSurfaceVariant,
-      ),
+        ),
+      ],
     );
   }
 }
