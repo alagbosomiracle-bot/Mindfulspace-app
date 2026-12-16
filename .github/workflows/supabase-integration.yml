@@ -6,10 +6,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: mindfulspace-supabase-integration
-  cancel-in-progress: true
-
 jobs:
   integration:
     runs-on: ubuntu-24.04
