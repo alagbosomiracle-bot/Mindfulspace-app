@@ -1,0 +1,90 @@
+name: Isolated Supabase integration
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mindfulspace-supabase-integration
+  cancel-in-progress: true
+
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [fresh, incremental]
+    env:
+      SCENARIO: ${{ matrix.scenario }}
+      SUPABASE_EXPERIMENTAL_STACK: "0"
+      SUPABASE_TELEMETRY_DISABLED: "1"
+      SUPABASE_NO_UPDATE_NOTIFIER: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Stage reviewed migration inputs
+        run: |
+          baseline=supabase/baseline/candidates/20261201000000_production_candidate.sql
+          if [[ ! -s "$baseline" ]]; then
+            echo "::error::The Step 12 candidate baseline is missing."
+            exit 1
+          fi
+          stack="$RUNNER_TEMP/mindfulspace-integration"
+          mkdir -p "$stack/supabase/migrations"
+          cp supabase/config.jsonc "$stack/supabase/"
+          mkdir -p "$stack/supabase/functions/delete-account"
+          cp supabase/functions/delete-account/index.ts "$stack/supabase/functions/delete-account/"
+          cp "$baseline" "$stack/supabase/migrations/20261201000000_production_candidate.sql"
+          mkdir "$stack/pending"
+          cp supabase/migrations/20261207090000_delete_verified_account.sql \
+             supabase/migrations/20261207100000_journal_request_identity.sql "$stack/pending/"
+          if [[ "$SCENARIO" == fresh ]]; then
+            cp "$stack"/pending/*.sql "$stack/supabase/migrations/"
+          fi
+          sha256sum "$baseline" "$stack"/pending/*.sql
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.23.0"
+          package-manager-cache: false
+      - name: Start the isolated PostgreSQL 17 stack and test it
+        working-directory: ${{ runner.temp }}/mindfulspace-integration
+        run: |
+          cli=(npx --yes supabase@3.5.0)
+          [[ "$("${cli[@]}" --version)" == "3.5.0" ]]
+          "${cli[@]}" config validate
+          touch "$RUNNER_TEMP/mindfulspace-start-attempted"
+          if ! "${cli[@]}" start > "$RUNNER_TEMP/supabase-start.log" 2>&1; then
+            echo "::error::Isolated Supabase startup or migration application failed."
+            if grep -qiE 'permission denied|must be (owner|member)' "$RUNNER_TEMP/supabase-start.log"; then
+              echo "::error::Migration role or ownership precondition failed."
+            fi
+            docker ps -a --format '{{.Names}} {{.Status}}' | awk '$1 ~ /^supabase_/ {print}'
+            exit 1
+          fi
+          db=(docker exec -i supabase_db_mindfulspace_app psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres)
+          version=$("${db[@]}" -Atc 'SHOW server_version_num')
+          [[ "$version" =~ ^17[0-9]{4}$ ]]
+          if [[ "$SCENARIO" == incremental ]]; then
+            "${db[@]}" < "$GITHUB_WORKSPACE/supabase/tests/seed-incremental.sql"
+            cp pending/*.sql supabase/migrations/
+            "${cli[@]}" migration up --workdir "$PWD"
+            "${db[@]}" < "$GITHUB_WORKSPACE/supabase/tests/verify-incremental.sql"
+          fi
+          "${db[@]}" < "$GITHUB_WORKSPACE/supabase/tests/verify-stack-contract.sql"
+          "${cli[@]}" status -o json | node "$GITHUB_WORKSPACE/supabase/tests/isolation.mjs"
+      - name: Stop temporary infrastructure
+        if: always()
+        run: |
+          stack="$RUNNER_TEMP/mindfulspace-integration"
+          if [[ -f "$RUNNER_TEMP/mindfulspace-start-attempted" ]]; then
+            cd "$stack"
+            npx --yes supabase@3.5.0 stop --no-backup > "$RUNNER_TEMP/supabase-stop.log" 2>&1
+          fi

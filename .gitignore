@@ -43,3 +43,15 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Local credentials and schema review material
+*.jks
+*.keystore
+**/key.properties
+.env
+.env.*
+!.env.example
+/supabase/schema-review/
+pgpass.conf
+*.pgpass
+*pg_service.conf
