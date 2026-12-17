@@ -62,7 +62,50 @@ jobs:
             if grep -qiE 'permission denied|must be (owner|member)' "$RUNNER_TEMP/supabase-start.log"; then
               echo "::error::Migration role or ownership precondition failed."
             fi
-            docker ps -a --format '{{.Names}} {{.Status}}' | awk '$1 ~ /^supabase_/ {print}'
+            # Only emit known metadata. CLI errors may include SQL and sensitive detail.
+            node - "$RUNNER_TEMP/supabase-start.log" 2>/dev/null <<'NODE' || echo "::warning::Startup diagnostic unavailable."
+          const files = ['20261201000000_production_candidate.sql',
+            '20261207090000_delete_verified_account.sql', '20261207100000_journal_request_identity.sql'];
+          const targets = ['role supabase_admin', 'role postgres', 'role pg_database_owner',
+            'schema public', 'schema auth', 'schema storage', 'table users', 'database postgres'];
+          const categories = ['permission denied to change default privileges',
+            'permission denied', 'must be owner', 'must be member',
+            'must be able to set role', 'insufficient privilege'];
+          const states = ['42501', '3F000', '42704', '42P01', '42P07', '42883', 'P0001'];
+          let file, error;
+          for (const raw of require('node:fs').readFileSync(process.argv[2], 'utf8').split(/[\r\n]/)) {
+            const line = raw.replace(/\x1b\[[0-9;]*m/g, '').trim();
+            if (!line) continue;
+            if (error?.index !== undefined) {
+              if (line === 'ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public')
+                error.target = 'role supabase_admin';
+              if (line === 'ALTER SCHEMA public OWNER TO pg_database_owner;')
+                error.target = 'schema public';
+              break;
+            }
+            if (line.startsWith('Applying migration ')) {
+              file = files.find(f => line === 'Applying migration ' + f + '...');
+              error = undefined;
+              continue;
+            }
+            if (!error) {
+              const text = line.toLowerCase().replaceAll('"', '');
+              const state = states.find(s => line.endsWith('(SQLSTATE ' + s + ')'));
+              const category = categories.find(c => text.includes(c));
+              if (!state && !category) continue;
+              const target = targets.find(t => text.endsWith(t) || text.includes(t + ' (sqlstate '));
+              error = {state, category, target};
+            }
+            const index = /^At statement: (0|[1-9][0-9]{0,2})$/.exec(line);
+            if (index) error.index = Number(index[1]);
+          }
+          const {state, category, target, index} = error || {};
+          console.log('::error::Startup context ' + JSON.stringify({
+            lastMigration: file ?? 'unknown', sqlstate: state ?? 'unknown',
+            category: category ?? 'unknown', target: target ?? 'unknown', statement: index ?? 'unknown'
+          }));
+          NODE
+            docker ps -a --format '{{.Names}} {{.Status}}' | awk '$1 ~ /^supabase_/ {print}' || true
             exit 1
           fi
           db=(docker exec -i supabase_db_mindfulspace_app psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres)
