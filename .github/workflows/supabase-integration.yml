@@ -28,9 +28,27 @@ jobs:
           persist-credentials: false
       - name: Stage reviewed migration inputs
         run: |
-          baseline=supabase/baseline/candidates/20261201000000_production_candidate.sql
-          if [[ ! -s "$baseline" ]]; then
-            echo "::error::The Step 12 candidate baseline is missing."
+          baseline=supabase/migrations/20261201000000_verified_production.sql
+          reference=supabase/baseline/20261201000000_verified_production.sql
+          candidate=supabase/baseline/candidates/20261201000000_production_candidate.sql
+          if [[ ! -s "$baseline" || ! -s "$reference" || ! -s "$candidate" ]]; then
+            echo "::error::Required baseline evidence is missing."
+            exit 1
+          fi
+          if ! cmp -s "$baseline" "$reference" || ! cmp -s "$baseline" "$candidate"; then
+            echo "::error::Baseline copies differ."
+            exit 1
+          fi
+          printf '%s  %s\n' \
+            '98e70ff428a42c4ed6cfcd7ad787bc0c94fb82156e195f4df1dd9ca46c323d31' \
+            "$baseline" | sha256sum --check --status
+          expected=$(printf '%s\n' \
+            20261201000000_verified_production.sql \
+            20261207090000_delete_verified_account.sql \
+            20261207100000_journal_request_identity.sql)
+          actual=$(find supabase/migrations -mindepth 1 -maxdepth 1 -printf '%f\n' | LC_ALL=C sort)
+          if [[ "$actual" != "$expected" ]]; then
+            echo "::error::Unexpected active migration inventory."
             exit 1
           fi
           stack="$RUNNER_TEMP/mindfulspace-integration"
@@ -38,7 +56,7 @@ jobs:
           cp supabase/config.jsonc "$stack/supabase/"
           mkdir -p "$stack/supabase/functions/delete-account"
           cp supabase/functions/delete-account/index.ts "$stack/supabase/functions/delete-account/"
-          cp "$baseline" "$stack/supabase/migrations/20261201000000_production_candidate.sql"
+          cp "$baseline" "$stack/supabase/migrations/20261201000000_verified_production.sql"
           mkdir "$stack/pending"
           cp supabase/migrations/20261207090000_delete_verified_account.sql \
              supabase/migrations/20261207100000_journal_request_identity.sql "$stack/pending/"
@@ -64,7 +82,7 @@ jobs:
             fi
             # Only emit known metadata. CLI errors may include SQL and sensitive detail.
             node - "$RUNNER_TEMP/supabase-start.log" 2>/dev/null <<'NODE' || echo "::warning::Startup diagnostic unavailable."
-          const files = ['20261201000000_production_candidate.sql',
+          const files = ['20261201000000_verified_production.sql',
             '20261207090000_delete_verified_account.sql', '20261207100000_journal_request_identity.sql'];
           const targets = ['role supabase_admin', 'role postgres', 'role pg_database_owner',
             'schema public', 'schema auth', 'schema storage', 'table users', 'database postgres'];
