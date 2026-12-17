@@ -130,6 +130,7 @@ async function pkce(start, email, details = {}) {
     test: 'PKCE replay',
     flow: start,
     status: replay.status,
+    flowStateNotFound: replay.body?.error_code === 'flow_state_not_found',
     hasAccessToken,
     hasRefreshToken,
   }));
@@ -140,7 +141,9 @@ async function pkce(start, email, details = {}) {
   );
 
   assert.ok(
-    [400, 401, 403, 422].includes(replay.status),
+    [400, 401, 403, 422].includes(replay.status) ||
+      (replay.status === 404 &&
+        replay.body?.error_code === 'flow_state_not_found'),
     `Unexpected PKCE replay response: HTTP ${replay.status}`
   );
   return session;
