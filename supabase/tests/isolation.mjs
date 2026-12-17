@@ -122,7 +122,27 @@ async function pkce(start, email, details = {}) {
   });
   const session = successful(await exchange(), `Exchange ${start} code`);
   assert.ok(session.user.email === email && session.access_token, 'Callback returned the wrong account');
-  assert.ok([400, 401, 403, 422].includes((await exchange()).status), 'PKCE code accepted twice');
+  const replay = await exchange();
+  const hasAccessToken = Boolean(replay.body?.access_token);
+  const hasRefreshToken = Boolean(replay.body?.refresh_token);
+
+  console.log(JSON.stringify({
+    test: 'PKCE replay',
+    flow: start,
+    status: replay.status,
+    hasAccessToken,
+    hasRefreshToken,
+  }));
+
+  assert.ok(
+    !hasAccessToken && !hasRefreshToken,
+    'PKCE replay returned authentication credentials'
+  );
+
+  assert.ok(
+    [400, 401, 403, 422].includes(replay.status),
+    `Unexpected PKCE replay response: HTTP ${replay.status}`
+  );
   return session;
 }
 
